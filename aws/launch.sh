@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Launch the SaltSGD cluster (key pair, security group, N instances) and write state/nodes.tsv.
-# Usage:  ./launch.sh [--count N] [--type TYPE] [--yes]      (DRY_RUN=1 ./launch.sh  = print only)
+# Usage:  ./launch.sh [--count N] [--type TYPE] [--add] [--yes]   (DRY_RUN=1 ./launch.sh  = print only)
+#         AMI_ID=ami-... VOLUME_GB=30 ./launch.sh --add --count 6 --yes   (more nodes from our image)
 # BILLABLE. Pass --yes only after the student said yes in chat.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -114,7 +115,8 @@ ensure_key_pair() {
 }
 
 # ---- instances --------------------------------------------------------------------
-resolve_ami() {
+resolve_ami() {        # AMI_ID=ami-... ./launch.sh  uses our own node image (code + venv + data ready)
+  if [[ -n "${AMI_ID:-}" ]]; then log "AMI $AMI_ID (our node image)"; return 0; fi
   AMI_ID=$(aws ssm get-parameter --name "$AMI_SSM_PARAM" --query Parameter.Value --output text)
   log "AMI $AMI_ID (Ubuntu 24.04 amd64)"
 }
