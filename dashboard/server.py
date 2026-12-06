@@ -3,7 +3,7 @@
 Runs on the main node (node 0). Reads the per-rank live files that salt.py writes with --live-dir
 (collected from the other nodes by dashboard/sync_live.sh) and serves:
     /                  the page (dashboard/index.html)
-    /api/runs          [name, processes, machines] per run, newest first
+    /api/runs          [name, processes, machines, rank-0 meta] per run, newest first
     /api/run/<name>    every rank's meta, step, eval and averaging-round lines
     /api/nodes         hostname -> AWS node name, from <live-dir>/_nodes.json (written by aws/node_names.sh)
 
@@ -47,15 +47,18 @@ def list_runs(live_dir):
 
 
 def run_shape(folder):
-    """(processes, machines) of one run, from the first line of each rank file."""
-    nodes, procs = set(), 0
+    """(processes, machines, rank-0 meta) of one run, from the first line of each rank file."""
+    nodes, procs, meta0 = set(), 0, {}
     for f in folder.glob("rank*.jsonl"):
         with f.open() as fh:
             try:
-                nodes.add(json.loads(fh.readline()).get("node")); procs += 1
+                meta = json.loads(fh.readline())
             except json.JSONDecodeError:
-                pass
-    return procs, len(nodes)
+                continue
+            nodes.add(meta.get("node")); procs += 1
+            if meta.get("rank") == 0:
+                meta0 = {k: meta.get(k) for k in ("R", "C", "data", "avg", "tau", "batch", "mode")}
+    return procs, len(nodes), meta0
 
 
 def list_runs_with_shape(live_dir):

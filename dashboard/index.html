@@ -122,9 +122,33 @@ function methodOf(name) {                  // "A2_s0_2d_drift" -> "2D grid + ada
     .find(k => name === k || name.endsWith("_" + k) || name.includes("_" + k + "_"));
   return key ? METHOD[key] : name;
 }
-function niceRunName([name, procs, machines]) {   // -> "Feature split · 4 processes on 2 machines"
-  const p = procs === 1 ? "1 process" : `${procs} processes`, m = machines === 1 ? "1 machine" : `${machines} machines`;
-  return `${methodOf(name)} · ${p} on ${m}`;
+const TEST = [   // run-name prefix -> which test it belongs to (the groups in the run picker)
+  ["DEMO", "Demo"], ["S_", "Speed: 1 process per machine"], ["A1_", "Single process reference"],
+  ["A2_", "All methods on 2 machines"], ["A4_", "Grid shapes (16 processes)"], ["A5_", "Averaging rules"],
+  ["A6_", "Feature count"], ["A10_", "Placement"], ["A11_", "fp16 messages"], ["A12_", "Batch size"], ["A3_", "Machine scaling"]];
+const testOf = name => (TEST.find(([p]) => name.startsWith(p)) || ["", "Other"])[1];
+
+function niceRunName([name, procs, machines, m = {}]) {   // -> "2D grid 4×2 · drift 1e-3 · 8 processes on 4 machines"
+  const p = procs === 1 ? "1 process" : `${procs} processes`, mc = machines === 1 ? "1 machine" : `${machines} machines`;
+  const bits = [methodOf(name) + (m.R && m.R * m.C > 1 ? ` ${m.R}×${m.C}` : "")];
+  if (m.data && m.data !== "url_k16") bits.push(m.data);
+  const drift = name.match(/drift_(1e-\d)/);
+  if (drift) bits.push("drift " + drift[1]);
+  else if (m.avg === "fixed" && name.startsWith("A5_")) bits.push("fixed τ " + m.tau);
+  else if (["adacomm", "postlocal"].includes(m.avg)) bits.push(m.avg === "adacomm" ? "AdaComm" : "post-local");
+  if (name.includes("fp16")) bits.push("fp16"); else if (name.includes("fp32")) bits.push("fp32");
+  if (name.startsWith("A12_")) bits.push("batch " + m.batch);
+  if (name.includes("scattered")) bits.push("team spread across machines");
+  if (name.includes("inside_node")) bits.push("team inside one machine");
+  if (name.includes("oldcheck")) bits.push("old slow check");
+  return `${bits.join(" · ")} — ${p} on ${mc}`;
+}
+
+function runOptions(list) {        // grouped by test, newest test first
+  const groups = new Map();
+  for (const r of list) { const t = testOf(r[0]); if (!groups.has(t)) groups.set(t, []); groups.get(t).push(r); }
+  return [...groups].map(([t, rs]) => `<optgroup label="${t}">` +
+    rs.map(r => `<option value="${r[0]}">${niceRunName(r)}</option>`).join("") + "</optgroup>").join("");
 }
 
 // ============================================================ data helpers
@@ -368,7 +392,7 @@ async function refresh() {
   const list = await getJSON("/api/runs"), runs = list.map(r => r[0]);
   NODE_NAMES = await getJSON("/api/nodes").catch(() => ({}));
   const keep = sel.value;
-  sel.innerHTML = list.map(r => `<option value="${r[0]}">${niceRunName(r)}</option>`).join("");
+  sel.innerHTML = runOptions(list);
   // follow the newest run automatically, unless the viewer picked an older one from the list
   sel.value = (pinned && runs.includes(keep)) ? keep : (runs[0] || "");
   run = sel.value ? await getJSON("/api/run/" + encodeURIComponent(sel.value)) : null;
