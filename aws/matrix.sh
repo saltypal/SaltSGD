@@ -197,3 +197,9 @@ matrix_A12() {
   local b
   for b in 32 128 512; do job_2d "A12_batch$b" url_k16 "$CORES" 1 --batch "$b"; done
 }
+
+# DEMO  one live 2D run on every node (for the presentation; a new name each time, so it always runs)
+matrix_DEMO() {
+  local MAX_TIME=${DEMO_TIME:-120} STOP_FLAG=""
+  salt_job "DEMO_2d_$(date +%H%M%S)" "$NODES" "$CORES" 1 url_k16 2d "$NODES" "$CORES" --avg drift --drift 1e-3
+}
