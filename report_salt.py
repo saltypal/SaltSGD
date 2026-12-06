@@ -234,15 +234,36 @@ def add_derived_columns(df):
     return df
 
 
+SUPERSEDED_SUFFIX = "_oldcheck"   # runs kept for the record but replaced by a fixed version (A2 drift)
+
+
+def use_reruns(df):
+    """An experiment folder "<X>r" holds re-runs of <X> made after the 18:35 network throttling:
+    its runs replace <X>'s and are filed under <X>. Matching runs keep their order (file name stem minus the
+    re-run prefix); runs of <X> with no re-run stay."""
+    for rerun in sorted(e for e in df["experiment"].unique() if e.endswith("r") and e[:-1] in set(df["experiment"])):
+        base = rerun[:-1]
+        replaced = set(df.loc[df["experiment"] == rerun, "stem"].str.replace(r"^k(\d+)_2d$", r"k\1_2d_C2", regex=True))
+        df = df[~((df["experiment"] == base) & df["stem"].isin(replaced))]
+        df.loc[df["experiment"] == rerun, "experiment"] = base
+    return df
+
+
 def load_runs(root):
     rows = []
     for path in sorted(Path(root).rglob("*.json")):
+        if path.stem.endswith(SUPERSEDED_SUFFIX):
+            continue
         doc = read_json(path)
         if is_run(doc):
-            rows.append(flatten_run(doc, path, root))
+            row = flatten_run(doc, path, root)
+            row["stem"] = path.stem
+            rows.append(row)
     if not rows:
         return pd.DataFrame()
-    return add_derived_columns(pd.DataFrame(rows))
+    df = pd.DataFrame(rows)
+    df["experiment"] = df["experiment"].replace({"A7r": "A7", "A9r": "A9", "A3r": "A3"})   # new on url only
+    return add_derived_columns(use_reruns(df))
 
 
 def load_benches(root):
