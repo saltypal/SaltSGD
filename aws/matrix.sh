@@ -46,8 +46,8 @@ salt_job() {
 
 # One job per method, on NODES x PPN ranks. Names: <prefix>_<method>
 job_serial()   { salt_job "$1_serial"   1 1 1 "$2" serial 1 1 "${@:3}"; }
-job_ddp()      { local P=$((NODES * $3)); salt_job "$1_ddp"      "$NODES" "$3" "$4" "$2" ddp      "$P" 1 "${@:5}"; }
-job_torchddp() { local P=$((NODES * $3)); salt_job "$1_torchddp" "$NODES" "$3" "$4" "$2" torchddp "$P" 1 "${@:5}"; }
+job_ddp()      { local P=$((NODES * $3)); salt_job "$1_ddp"      "$NODES" "$3" "$4" "$2" ddp      "$P" 1 "${@:5}" --max-time "${DDP_TIME:-120}"; }   # DDP sends the full gradient every step: shorter cap
+job_torchddp() { local P=$((NODES * $3)); salt_job "$1_torchddp" "$NODES" "$3" "$4" "$2" torchddp "$P" 1 "${@:5}" --max-time "${DDP_TIME:-120}"; }
 job_local()    { local P=$((NODES * $3)); salt_job "$1_local"    "$NODES" "$3" "$4" "$2" local    "$P" 1 "${@:5}"; }
 job_fsplit()   { local P=$((NODES * $3)); salt_job "$1_fsplit"   "$NODES" "$3" "$4" "$2" fsplit   1 "$P" "${@:5}"; }
 job_2d()       { salt_job "$1_2d" "$NODES" "$3" "$4" "$2" 2d "$NODES" "$3" "${@:5}"; }
