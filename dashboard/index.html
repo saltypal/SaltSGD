@@ -101,10 +101,21 @@ const SMOOTH = 0.9;                        // EMA weight for noisy per-step seri
 
 let run = null, view = "all", charts = [];
 
+const METHOD = { serial: "Single process", ddp: "MPI data parallel", torchddp: "PyTorch DDP", local: "Local SGD",
+                 fsplit: "Feature split", "2d": "2D grid", "2d_drift": "2D grid + adaptive τ" };
+function methodOf(name) {                  // "A2_s0_2d_drift" -> "2D grid + adaptive τ"
+  const key = Object.keys(METHOD).sort((a, b) => b.length - a.length).find(k => name.endsWith("_" + k) || name === k);
+  return key ? METHOD[key] : name;
+}
+function niceRunName(name) {               // "A2_s0_ddp" -> "A2 · MPI data parallel · seed 0"
+  const exp = (name.match(/^(A\d+|DEMO)/) || [""])[0], seed = (name.match(/_s(\d+)_/) || [])[1];
+  return [exp, methodOf(name), seed !== undefined ? "seed " + seed : ""].filter(Boolean).join(" · ");
+}
+
 // ============================================================ data helpers
 const getJSON = url => fetch(url).then(r => r.json());
 const color = rk => COLORS[rk.meta.rank % COLORS.length];
-const rankLabel = rk => `rank ${rk.meta.rank} · r${rk.meta.r} c${rk.meta.c}`;
+const rankLabel = rk => `process ${rk.meta.rank}`;
 const last = (arr, dflt = {}) => (arr && arr.length ? arr[arr.length - 1] : dflt);
 const rank0 = () => run.ranks.find(r => r.meta.rank === 0) || run.ranks[0];
 
@@ -187,15 +198,11 @@ const perRank = (ranks, f) => ranks.map(rk => ({ label: rankLabel(rk), data: f(r
 function kpis(parent, ranks) {
   const r = ranks[0], s = last(r.steps, { step: 0, t: 0, row_s: 0, col_s: 0, drift_s: 0, rounds: 0 });
   const evals = rank0().evals, ev = last(evals, null);
-  const best = evals.length ? Math.max(...evals.map(e => e.acc)) : null;
-  const mb = (r.avgs || []).reduce((a, x) => a + x.bytes, 0) / 1e6;
-  const sps = s.t ? (s.step * r.meta.batch * run.ranks[0].meta.R / s.t) : 0;
-  const items = [
-    [s.step, "steps"], [`${s.t.toFixed(1)} s`, "training time"],
-    [ev ? (100 * ev.acc).toFixed(2) + "%" : "–", "eval accuracy"], [best ? (100 * best).toFixed(2) + "%" : "–", "best accuracy"],
-    [s.rounds, "averaging rounds"], [`${mb.toFixed(1)} MB`, "averaged per rank"],
-    [s.t ? (100 * (s.row_s + s.col_s + s.drift_s) / s.t).toFixed(0) + "%" : "–", "communication"],
-    [Math.round(sps).toLocaleString(), "samples / s"],
+    const items = [
+    [ev ? (100 * ev.acc).toFixed(2) + "%" : "–", "accuracy"],
+    [`${s.t.toFixed(1)} s`, "training time"],
+    [s.step.toLocaleString(), "steps"],
+    [s.t ? (100 * (s.row_s + s.col_s + s.drift_s) / s.t).toFixed(0) + "%" : "–", "time spent talking"],
   ];
   const d = document.createElement("div"); d.className = "kpis";
   d.innerHTML = items.map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
@@ -208,9 +215,9 @@ function gridMap(parent) {
   const cells = [...run.ranks].sort((a, b) => a.meta.rank - b.meta.rank).map(rk => {
     const n = nodes.indexOf(rk.meta.node), c = COLORS[n % COLORS.length];
     return `<div class="cell" style="border-color:${c}55;background:${c}18">
-      <b>rank ${rk.meta.rank}</b><br>node ${n} · ${rk.meta.node}<br>rows ${rk.meta.r + 1}/${m.R} · features ${rk.meta.c + 1}/${m.C}</div>`;
+      <b>process ${rk.meta.rank}</b> · machine ${n}<br>rows part ${rk.meta.r + 1} of ${m.R}<br>features part ${rk.meta.c + 1} of ${m.C}</div>`;
   }).join("");
-  d.innerHTML = `<h3>Grid ${m.R} × ${m.C}</h3>
+  d.innerHTML = `<h3>Who does what</h3>
     <div class="map" style="grid-template-columns:repeat(${m.C},1fr)">${cells}</div>
 `;
   parent.appendChild(d);
@@ -226,7 +233,7 @@ function lossPanel(g, ranks) {
 
 function evalPanel(g) {
   const ev = rank0().evals;
-  const g2 = card(g, "Eval accuracy and loss");
+  const g2 = card(g, "Accuracy");
   const ctx = g2.getContext("2d"), grad = ctx.createLinearGradient(0, 0, 0, 240);
   grad.addColorStop(0, fade("#2ca02c", .35)); grad.addColorStop(1, fade("#2ca02c", 0));
   line(g2, [
@@ -254,7 +261,7 @@ const roundsPanel = (g, ranks) => line(card(g, "Averaging rounds"),
 
 function tauPanel(g, ranks) {
   const r = ranks[0], a = r.avgs || [];
-  line(card(g, "Steps between rounds (τ)"),
+  line(card(g, "Steps between averaging (τ)"),
     [{ label: "τ actually used", data: a.slice(1).map((x, i) => ({ x: x.step, y: x.step - a[i].step })),
        borderColor: "#9467bd", backgroundColor: fade("#9467bd", .15), fill: false, stepped: true, tension: 0 }],
     "step", "steps", { zero: true });
@@ -273,10 +280,10 @@ const spreadPanel = (g, ranks) => line(card(g, "Loss spread across ranks"),
 
 function breakdownPanel(g, ranks) {
   const s = rk => last(rk.steps, { t: 0, row_s: 0, col_s: 0, drift_s: 0 });
-  stacked(card(g, "Time breakdown"), ranks.map(rk => `rank ${rk.meta.rank}`), [
-    { label: "compute", data: ranks.map(rk => s(rk).t - s(rk).row_s - s(rk).col_s - s(rk).drift_s), backgroundColor: PART.compute, borderRadius: 0 },
-    { label: "row comm", data: ranks.map(rk => s(rk).row_s), backgroundColor: PART.row, borderRadius: 0 },
-    { label: "column comm", data: ranks.map(rk => s(rk).col_s + s(rk).drift_s), backgroundColor: PART.col, borderRadius: 0 },
+  stacked(card(g, "Time: computing vs talking"), ranks.map(rk => `process ${rk.meta.rank}`), [
+    { label: "computing", data: ranks.map(rk => s(rk).t - s(rk).row_s - s(rk).col_s - s(rk).drift_s), backgroundColor: PART.compute, borderRadius: 0 },
+    { label: "talking inside machine", data: ranks.map(rk => s(rk).row_s), backgroundColor: PART.row, borderRadius: 0 },
+    { label: "talking across machines", data: ranks.map(rk => s(rk).col_s + s(rk).drift_s), backgroundColor: PART.col, borderRadius: 0 },
   ]);
 }
 
@@ -284,24 +291,22 @@ function breakdownPanel(g, ranks) {
 function renderAll(v) {
   kpis(v, run.ranks);
   const g = document.createElement("div"); g.className = "grid"; v.appendChild(g);
-  gridMap(g); lossPanel(g, run.ranks); evalPanel(g); stepTimePanel(g, run.ranks);
-  breakdownPanel(g, run.ranks); commSharePanel(g, run.ranks); commTotalsPanel(g, run.ranks);
-  roundsPanel(g, run.ranks); tauPanel(g, run.ranks); bytesPanel(g, run.ranks); spreadPanel(g, run.ranks);
+  gridMap(g); evalPanel(g); lossPanel(g, run.ranks); breakdownPanel(g, run.ranks);
+  stepTimePanel(g, run.ranks); tauPanel(g, run.ranks);
 }
 
 function renderNode(v, node) {
   const ranks = nodesOf()[node] || [];
   kpis(v, ranks);
   const g = document.createElement("div"); g.className = "grid"; v.appendChild(g);
-  lossPanel(g, ranks); stepTimePanel(g, ranks); breakdownPanel(g, ranks); commTotalsPanel(g, ranks);
-  commSharePanel(g, ranks); roundsPanel(g, ranks); tauPanel(g, ranks); bytesPanel(g, ranks);
+  lossPanel(g, ranks); breakdownPanel(g, ranks); stepTimePanel(g, ranks);
 }
 
 function renderRail() {
   const nodes = Object.keys(nodesOf());
   const rail = document.getElementById("rail");
   rail.innerHTML = "";
-  [["all", "All", "all nodes"], ...nodes.map((n, i) => [n, `N${i}`, n])].forEach(([key, text, title]) => {
+  [["all", "All", "all machines"], ...nodes.map((n, i) => [n, `M${i}`, `machine ${i}`])].forEach(([key, text, title]) => {
     const b = document.createElement("button");
     b.textContent = text; b.title = title; b.className = key === view ? "on" : "";
     b.onclick = () => { view = key; lastKey = ""; render(); };
@@ -315,7 +320,7 @@ function render() {
   if (!run || !run.ranks.length) { v.innerHTML = `<div class="card empty">No live data yet. Start salt.py with --live-dir results/live.</div>`; return; }
   const m = run.ranks[0].meta, nodes = Object.keys(nodesOf());
   document.getElementById("info").textContent =
-    `${m.mode} · grid ${m.R}×${m.C} · P=${m.P} · ${nodes.length} node(s) · ${m.data} · H=${m.hidden ?? "?"} · B=${m.batch ?? "?"} · avg ${m.avg ?? "?"}`;
+    `${methodOf(run.name)} — ${m.P} process${m.P > 1 ? "es" : ""} on ${nodes.length} machine${nodes.length > 1 ? "s" : ""}`;
   if (view !== "all" && !nodesOf()[view]) view = "all";
   renderRail();
   view === "all" ? renderAll(v) : renderNode(v, view);
@@ -325,7 +330,7 @@ async function refresh() {
   const sel = document.getElementById("run");
   const runs = await getJSON("/api/runs");
   const keep = sel.value;
-  sel.innerHTML = runs.map(r => `<option>${r}</option>`).join("");
+  sel.innerHTML = runs.map(r => `<option value="${r}">${niceRunName(r)}</option>`).join("");
   sel.value = runs.includes(keep) ? keep : (runs[0] || "");
   run = sel.value ? await getJSON("/api/run/" + encodeURIComponent(sel.value)) : null;
   const key = run ? run.name + view + run.ranks.map(r => r.steps.length + "." + r.evals.length + "." + (r.avgs || []).length).join() : "";
