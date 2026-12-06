@@ -262,7 +262,7 @@ def load_runs(root):
     if not rows:
         return pd.DataFrame()
     df = pd.DataFrame(rows)
-    df["experiment"] = df["experiment"].replace({"A7r": "A7", "A9r": "A9", "A3r": "A3"})   # new on url only
+    df["experiment"] = df["experiment"].replace({"A7r": "A7", "A9r": "A9", "A3r": "A3", "A5b": "A5"})   # new on url only
     return add_derived_columns(use_reruns(df))
 
 

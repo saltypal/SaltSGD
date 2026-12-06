@@ -243,6 +243,13 @@ matrix_A7r() {
     salt_at "A7r_weak_n$n"   "$n" "$CORES" url_k16 2d --avg drift --frac "$frac"
   done
 }
+# A5b control for the drift rule: drift 1e-2 never fired (it averaged only at the 256-step cap), so compare with
+#     fixed tau 256 (the cap alone) and a lower threshold 1e-5 (fires more often early on)
+matrix_A5b() {
+  job_2d A5b_fixed_tau256 url_k16 "$CORES" 1 --avg fixed --tau 256
+  job_2d A5b_drift_1e-5   url_k16 "$CORES" 1 --avg drift --drift 1e-5
+}
+
 # A3r machine scaling on url: 2D + drift vs DDP, 1..NODES machines, ppn = CORES (up to 16 processes)
 matrix_A3r() {
   local n

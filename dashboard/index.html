@@ -128,7 +128,7 @@ const TEST = [   // run-name prefix -> which test it belongs to (the groups in t
   ["A6_", "Feature count"], ["A10_", "Placement"], ["A11_", "fp16 messages"], ["A12_", "Batch size"], ["A3_", "Machine scaling"],
   ["A11r_", "fp16 messages (re-run, network rested)"], ["A12r_", "Batch size (re-run, network rested)"],
   ["A6r_", "Feature count (re-run, network rested)"], ["A9r_", "Model width"], ["A7r_", "Dataset size"],
-  ["A3r_", "Machine scaling"]];
+  ["A3r_", "Machine scaling"], ["A5b_", "Averaging rules (control: tau 256)"]];
 const testOf = name => (TEST.find(([p]) => name.startsWith(p)) || ["", "Other"])[1];
 
 function niceRunName([name, procs, machines, m = {}]) {   // -> "2D grid 4×2 · drift 1e-3 · 8 processes on 4 machines"
@@ -138,7 +138,7 @@ function niceRunName([name, procs, machines, m = {}]) {   // -> "2D grid 4×2 ·
   if (m.data && (m.data !== "url_k16" || name.startsWith("A6"))) bits.push(m.data);
   const drift = name.match(/drift_(1e-\d)/);
   if (drift) bits.push("drift " + drift[1]);
-  else if (m.avg === "fixed" && name.startsWith("A5_")) bits.push("fixed τ " + m.tau);
+  else if (m.avg === "fixed" && name.startsWith("A5")) bits.push("fixed τ " + m.tau);
   else if (["adacomm", "postlocal"].includes(m.avg)) bits.push(m.avg === "adacomm" ? "AdaComm" : "post-local");
   if (name.includes("fp16")) bits.push("fp16"); else if (name.includes("fp32")) bits.push("fp32");
   if (name.startsWith("A12")) bits.push("batch " + m.batch);
