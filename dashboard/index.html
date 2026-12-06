@@ -2,172 +2,290 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SaltSGD live</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SaltyPal's SaltSGD · live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
-  body { font: 14px system-ui, sans-serif; margin: 16px; background: #fafafa; color: #222; }
-  header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  select { font: inherit; padding: 4px; }
-  .tabs { margin: 12px 0; display: flex; gap: 4px; flex-wrap: wrap; }
-  .tabs button { font: inherit; padding: 6px 12px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 4px; }
-  .tabs button.on { background: #2a6fdb; color: #fff; border-color: #2a6fdb; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; }
-  .card { background: #fff; border: 1px solid #e3e3e3; border-radius: 6px; padding: 10px; }
-  .card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
-  .stats { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
-  .stat b { display: block; font-size: 20px; }
-  .muted { color: #777; }
+  /* ---- palette (same family as saltypal.pages.dev) ---- */
+  :root {
+    --bg: #15181e; --grid: rgba(255,255,255,.043);
+    --card: #29303c; --card-2: #333c4d; --card-deep: #1b1f27; --line: rgba(52,61,76,.8);
+    --text: #f0f3f9; --muted: #9ca7b9; --accent: #7aa2f7; --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text); font: 14px "DM Sans", system-ui, sans-serif;
+    background-color: var(--bg);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 72px 72px;
+  }
+  main { max-width: 1380px; margin: 0 auto; padding: 28px 96px 40px 28px; }
+
+  /* ---- header ---- */
+  header { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font: 400 38px Georgia, "Times New Roman", serif; margin: 0; letter-spacing: -.5px; }
+  h1 .dot { color: var(--accent); }
+  h1 .owner { font-style: italic; color: var(--muted); }
+  .sub { color: var(--muted); }
+  select {
+    font: inherit; color: var(--text); background: var(--card-deep); border: 1px solid var(--line);
+    border-radius: 999px; padding: 6px 14px; outline: none;
+  }
+  .badge007 {
+    position: fixed; top: 18px; right: 22px; z-index: 10; font: 600 13px "DM Sans", sans-serif; letter-spacing: 2px;
+    color: var(--text); background: var(--card-deep); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+    opacity: .85;
+  }
+  .badge007 b { color: #e0af68; font-weight: 600; }
+
+  /* ---- right rail: one button per view ---- */
+  nav.rail {
+    position: fixed; right: 22px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px;
+    background: var(--card-deep); border: 1px solid var(--line); border-radius: 999px; padding: 8px;
+  }
+  nav.rail button {
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--muted);
+    font: 600 12px "DM Sans", sans-serif; cursor: pointer;
+  }
+  nav.rail button:hover { color: var(--text); border-color: var(--line); }
+  nav.rail button.on { background: var(--accent); color: #0f1218; }
+
+  /* ---- cards ---- */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .kpi .v { font: 400 26px Georgia, serif; }
+  .kpi .l { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 10px; }
+  .card.alt { background: var(--card-2); }
+  .card.deep { background: var(--card-deep); }
+  .card h3 { margin: 0 0 2px; font-weight: 500; font-size: 14px; }
+  .card p.hint { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+  .card .plot { position: relative; height: 240px; }
+
+  /* ---- grid map (who holds which rows x features) ---- */
+  .map { display: grid; gap: 6px; margin-top: 8px; }
+  .cell { border-radius: 10px; padding: 8px; border: 1px solid var(--line); font-size: 12px; line-height: 1.35; }
+  .cell b { font-weight: 600; }
+  .axis { color: var(--muted); font-size: 11px; margin-top: 6px; }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
 </style>
 </head>
 <body>
-<header>
-  <strong>SaltSGD live dashboard</strong>
-  <label>Run <select id="run"></select></label>
-  <span class="muted" id="info"></span>
-</header>
-<div class="tabs" id="tabs"></div>
-<div id="view"></div>
+<div class="badge007">0<b>0</b>7</div>
+<main>
+  <header>
+    <h1><span class="owner">SaltyPal's</span> SaltSGD<span class="dot">.</span></h1>
+    <span class="sub">live 2D parallel SGD</span>
+    <select id="run" title="run"></select>
+    <span class="sub" id="info"></span>
+  </header>
+  <div id="view"></div>
+</main>
+<nav class="rail" id="rail"></nav>
 
 <script>
-// ---------------------------------------------------------------- settings
+// ============================================================ settings
 const REFRESH_MS = 3000;
-const COLORS = ["#2a6fdb", "#e8743b", "#19a979", "#d6476b", "#945ecf", "#13a4b4", "#c9a400", "#6c757d",
-                "#1f4e9c", "#b3541e", "#0f7a57", "#a3304f", "#6a3fa0", "#0d7884", "#8f7500", "#495057"];
+const COLORS = ["#7aa2f7", "#e0af68", "#9ece6a", "#f7768e", "#bb9af7", "#7dcfff", "#ff9e64", "#c0caf5",
+                "#2ac3de", "#d6a75c", "#73daca", "#db4b4b", "#9d7cd8", "#41a6b5", "#e5c07b", "#a9b1d6"];
+const PART = { compute: "#7aa2f7", row: "#e0af68", col: "#9ece6a" };
+Chart.defaults.color = "#9ca7b9";
+Chart.defaults.borderColor = "rgba(255,255,255,.06)";
+Chart.defaults.font.family = '"DM Sans", system-ui, sans-serif';
 
-let run = null, tab = "overview", charts = [];
+let run = null, view = "all", charts = [];
 
-// ---------------------------------------------------------------- data
-async function getJSON(url) { const r = await fetch(url); return r.json(); }
+// ============================================================ data helpers
+const getJSON = url => fetch(url).then(r => r.json());
+const color = rk => COLORS[rk.meta.rank % COLORS.length];
+const rankLabel = rk => `rank ${rk.meta.rank} · r${rk.meta.r} c${rk.meta.c}`;
+const last = (arr, dflt = {}) => (arr && arr.length ? arr[arr.length - 1] : dflt);
+const rank0 = () => run.ranks.find(r => r.meta.rank === 0) || run.ranks[0];
 
-function nodesOf(run) {   // node name -> list of rank objects
+function nodesOf() {                       // node name -> [rank objects]
   const nodes = {};
   for (const rk of run.ranks) (nodes[rk.meta.node] ??= []).push(rk);
   return nodes;
 }
 
-function stepTimes(rk) {  // ms per step between consecutive live lines
-  const out = [];
-  for (let i = 1; i < rk.steps.length; i++) {
-    const a = rk.steps[i - 1], b = rk.steps[i];
-    out.push({ x: b.step, y: 1000 * (b.t - a.t) / (b.step - a.step) });
-  }
+function perStep(rk, f) {                  // f(prev, cur) between consecutive live lines
+  const s = rk.steps, out = [];
+  for (let i = 1; i < s.length; i++) out.push({ x: s[i].step, y: f(s[i - 1], s[i]) });
   return out;
 }
+const msPerStep = rk => perStep(rk, (a, b) => 1000 * (b.t - a.t) / (b.step - a.step));
+const commShare = rk => rk.steps.map(s => ({ x: s.step, y: s.t ? 100 * (s.row_s + s.col_s + s.drift_s) / s.t : 0 }));
 
-// ---------------------------------------------------------------- charts
-function card(title, parent) {
-  const d = document.createElement("div"); d.className = "card";
-  d.innerHTML = `<h3>${title}</h3><canvas></canvas>`;
+function lossSpread(ranks) {               // max - min loss across ranks at the same step
+  const by = {};
+  for (const rk of ranks) for (const s of rk.steps) (by[s.step] ??= []).push(s.loss);
+  return Object.entries(by).filter(([, v]) => v.length === ranks.length)
+    .map(([k, v]) => ({ x: +k, y: Math.max(...v) - Math.min(...v) })).sort((a, b) => a.x - b.x);
+}
+
+// ============================================================ chart builders
+function card(parent, title, hint = "", cls = "") {
+  const d = document.createElement("div");
+  d.className = "card " + cls;
+  d.innerHTML = `<h3>${title}</h3>${hint ? `<p class="hint">${hint}</p>` : ""}<div class="plot"><canvas></canvas></div>`;
   parent.appendChild(d);
   return d.querySelector("canvas");
 }
 
-function lineChart(canvas, datasets, xLabel, yLabel, logY = false) {
+function line(canvas, datasets, xLabel, yLabel, opts = {}) {
   charts.push(new Chart(canvas, {
-    type: "line",
+    type: opts.scatter ? "scatter" : "line",
     data: { datasets },
-    options: { animation: false, parsing: false, normalized: true,
-      elements: { point: { radius: 0 }, line: { borderWidth: 1.5 } },
+    options: {
+      animation: false, parsing: false, normalized: true, maintainAspectRatio: false,
+      elements: { point: { radius: opts.points ?? 0 }, line: { borderWidth: 1.6, tension: 0.15 } },
       scales: { x: { type: "linear", title: { display: true, text: xLabel } },
-                y: { type: logY ? "logarithmic" : "linear", title: { display: true, text: yLabel } } },
-      plugins: { legend: { labels: { boxWidth: 12 } } } }
+                y: { type: opts.logY ? "logarithmic" : "linear", title: { display: true, text: yLabel } } },
+      plugins: { legend: { display: datasets.length <= 8, labels: { boxWidth: 10, usePointStyle: true } } } }
   }));
 }
 
-function barChart(canvas, labels, datasets, yLabel) {
+function stacked(canvas, labels, parts) {
   charts.push(new Chart(canvas, {
-    type: "bar", data: { labels, datasets },
-    options: { animation: false, scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: yLabel } } } }
+    type: "bar", data: { labels, datasets: parts },
+    options: { animation: false, maintainAspectRatio: false,
+      scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: "seconds" } } },
+      plugins: { legend: { labels: { boxWidth: 10 } } } }
   }));
 }
 
-function rankLabel(rk) { return `rank ${rk.meta.rank} (r${rk.meta.r},c${rk.meta.c})`; }
-function series(ranks, f) {
-  return ranks.map(rk => ({ label: rankLabel(rk), data: f(rk), borderColor: COLORS[rk.meta.rank % COLORS.length],
-                            backgroundColor: COLORS[rk.meta.rank % COLORS.length] }));
-}
+const perRank = (ranks, f) => ranks.map(rk => ({ label: rankLabel(rk), data: f(rk), borderColor: color(rk), backgroundColor: color(rk) }));
 
-function breakdown(ranks, parent) {
-  const last = rk => rk.steps.at(-1) || { t: 0, row_s: 0, col_s: 0, drift_s: 0 };
-  const labels = ranks.map(rk => `rank ${rk.meta.rank}`);
-  barChart(card("Where the time goes (s, so far)", parent), labels, [
-    { label: "compute", data: ranks.map(rk => { const s = last(rk); return s.t - s.row_s - s.col_s - s.drift_s; }), backgroundColor: "#9bb7e6" },
-    { label: "row comm (feature team)", data: ranks.map(rk => last(rk).row_s), backgroundColor: "#e8743b" },
-    { label: "col comm (sample team)", data: ranks.map(rk => last(rk).col_s + last(rk).drift_s), backgroundColor: "#19a979" },
-  ], "seconds");
-}
-
-function commCharts(ranks, parent) {   // when the sample team talks, how long it takes, how far apart
-  charts.push(new Chart(card("Averaging rounds: when and how long (ms)", parent), {
-    type: "scatter",
-    data: { datasets: series(ranks, rk => (rk.avgs || []).map(a => ({ x: a.step, y: 1000 * a.sec }))) },
-    options: { animation: false, scales: { x: { title: { display: true, text: "step" } },
-                                           y: { title: { display: true, text: "ms per round" } } } }
-  }));
-  const r = ranks[0], gaps = (r.avgs || []).slice(1).map((a, i) => ({ x: a.step, y: a.step - r.avgs[i].step }));
-  lineChart(card(`Steps between averaging rounds (rank ${r.meta.rank})`, parent),
-    [{ label: "steps since last round", data: gaps, borderColor: "#19a979", stepped: true }], "step", "steps (tau)");
-}
-
-function statsRow(ranks, parent) {
-  const r0 = ranks[0], last = r0.steps.at(-1) || {}, ev = (run.ranks.find(r => r.meta.rank === 0)?.evals || []).at(-1);
-  const d = document.createElement("div"); d.className = "stats";
-  d.innerHTML = `<div class="stat"><b>${last.step ?? "-"}</b>steps</div>
-    <div class="stat"><b>${(last.t ?? 0).toFixed(1)} s</b>training time</div>
-    <div class="stat"><b>${ev ? (100 * ev.acc).toFixed(2) + "%" : "-"}</b>last eval acc</div>
-    <div class="stat"><b>${last.rounds ?? 0}</b>averaging rounds</div>
-    <div class="stat"><b>${((r0.avgs || []).reduce((s, a) => s + a.bytes, 0) / 1e6).toFixed(1)} MB</b>sent in averaging (rank ${r0.meta.rank})</div>`;
+// ============================================================ panels (one function each)
+function kpis(parent, ranks) {
+  const r = ranks[0], s = last(r.steps, { step: 0, t: 0, row_s: 0, col_s: 0, drift_s: 0, rounds: 0 });
+  const evals = rank0().evals, ev = last(evals, null);
+  const best = evals.length ? Math.max(...evals.map(e => e.acc)) : null;
+  const mb = (r.avgs || []).reduce((a, x) => a + x.bytes, 0) / 1e6;
+  const sps = s.t ? (s.step * r.meta.batch * run.ranks[0].meta.R / s.t) : 0;
+  const items = [
+    [s.step, "steps"], [`${s.t.toFixed(1)} s`, "training time"],
+    [ev ? (100 * ev.acc).toFixed(2) + "%" : "–", "last eval accuracy"], [best ? (100 * best).toFixed(2) + "%" : "–", "best eval accuracy"],
+    [s.rounds, "averaging rounds"], [`${mb.toFixed(1)} MB`, "sent in averaging (per rank)"],
+    [s.t ? (100 * (s.row_s + s.col_s + s.drift_s) / s.t).toFixed(0) + "%" : "–", "time spent communicating"],
+    [Math.round(sps).toLocaleString(), "samples / s (all sample teams)"],
+  ];
+  const d = document.createElement("div"); d.className = "kpis";
+  d.innerHTML = items.map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
   parent.appendChild(d);
 }
 
-// ---------------------------------------------------------------- views
-function overview(parent) {
-  const g = document.createElement("div"); g.className = "grid"; parent.appendChild(g);
-  const r0 = run.ranks.find(r => r.meta.rank === 0);
-  lineChart(card("Training loss (every rank)", g), series(run.ranks, rk => rk.steps.map(s => ({ x: s.step, y: s.loss }))), "step", "loss", true);
-  if (r0) lineChart(card("Eval accuracy (averaged model)", g),
-    [{ label: "eval acc", data: r0.evals.map(e => ({ x: e.t, y: e.acc })), borderColor: "#2a6fdb", pointRadius: 3 }], "training time (s)", "accuracy");
-  lineChart(card("Time per step (ms)", g), series(run.ranks, stepTimes), "step", "ms / step");
-  breakdown(run.ranks, g);
-  commCharts(run.ranks, g);
-  statsRow(run.ranks, parent);
+function gridMap(parent) {
+  const m = run.ranks[0].meta, nodes = Object.keys(nodesOf());
+  const d = document.createElement("div"); d.className = "card deep";
+  const cells = [...run.ranks].sort((a, b) => a.meta.rank - b.meta.rank).map(rk => {
+    const n = nodes.indexOf(rk.meta.node), c = COLORS[n % COLORS.length];
+    return `<div class="cell" style="border-color:${c}55;background:${c}18">
+      <b>rank ${rk.meta.rank}</b><br>node ${n} · ${rk.meta.node}<br>rows ${rk.meta.r + 1}/${m.R} · features ${rk.meta.c + 1}/${m.C}</div>`;
+  }).join("");
+  d.innerHTML = `<h3>The ${m.R} × ${m.C} grid</h3>
+    <p class="hint">each row = a sample team member's shard of rows; each column = a feature block. Colour = node.</p>
+    <div class="map" style="grid-template-columns:repeat(${m.C},1fr)">${cells}</div>
+    <div class="axis">→ feature team (talks every step, inside a node) &nbsp;&nbsp; ↓ sample team (averages every τ steps, across nodes)</div>`;
+  parent.appendChild(d);
 }
 
-function nodeView(node, parent) {
-  const ranks = nodesOf(run)[node] || [];
-  const g = document.createElement("div"); g.className = "grid"; parent.appendChild(g);
-  lineChart(card(`Training loss on ${node}`, g), series(ranks, rk => rk.steps.map(s => ({ x: s.step, y: s.loss }))), "step", "loss", true);
-  lineChart(card("Time per step (ms)", g), series(ranks, stepTimes), "step", "ms / step");
-  lineChart(card("Communication time so far (s)", g), ranks.flatMap(rk => [
-    { label: `rank ${rk.meta.rank} row`, data: rk.steps.map(s => ({ x: s.step, y: s.row_s })), borderColor: "#e8743b", borderDash: rk.meta.c ? [4, 3] : [] },
-    { label: `rank ${rk.meta.rank} col`, data: rk.steps.map(s => ({ x: s.step, y: s.col_s + s.drift_s })), borderColor: "#19a979", borderDash: rk.meta.c ? [4, 3] : [] }]),
-    "step", "seconds");
-  breakdown(ranks, g);
-  commCharts(ranks, g);
-  statsRow(ranks, parent);
+const lossPanel = (g, ranks) => line(card(g, "Training loss", "every rank, log scale"),
+  perRank(ranks, rk => rk.steps.map(s => ({ x: s.step, y: s.loss }))), "step", "loss", { logY: true });
+
+function evalPanel(g) {
+  const ev = rank0().evals;
+  line(card(g, "Eval accuracy and loss", "averaged model on the eval subset, vs training time", "alt"), [
+    { label: "accuracy", data: ev.map(e => ({ x: e.t, y: e.acc })), borderColor: "#9ece6a", yAxisID: "y", pointRadius: 3 },
+    { label: "loss", data: ev.map(e => ({ x: e.t, y: e.loss })), borderColor: "#f7768e", yAxisID: "y", pointRadius: 3, borderDash: [5, 4] },
+  ], "training time (s)", "value", { points: 3 });
 }
 
-// ---------------------------------------------------------------- page
-function renderTabs() {
-  const names = ["overview", ...Object.keys(nodesOf(run))];
-  const t = document.getElementById("tabs"); t.innerHTML = "";
-  for (const n of names) {
+const stepTimePanel = (g, ranks) => line(card(g, "Time per step", "ms, between live samples"),
+  perRank(ranks, msPerStep), "step", "ms / step");
+
+const commSharePanel = (g, ranks) => line(card(g, "Share of time communicating", "(row + column + drift) / training time"),
+  perRank(ranks, commShare), "step", "%");
+
+function commTotalsPanel(g, ranks) {
+  const r = ranks[0];
+  line(card(g, "Communication time so far", `rank ${r.meta.rank}: feature team (every step) vs sample team (every τ)`, "alt"), [
+    { label: "row · feature team", data: r.steps.map(s => ({ x: s.step, y: s.row_s })), borderColor: PART.row },
+    { label: "column · sample team", data: r.steps.map(s => ({ x: s.step, y: s.col_s + s.drift_s })), borderColor: PART.col },
+  ], "step", "seconds");
+}
+
+const roundsPanel = (g, ranks) => line(card(g, "Averaging rounds", "when each sample-team round happened and how long it took"),
+  perRank(ranks, rk => (rk.avgs || []).map(a => ({ x: a.step, y: 1000 * a.sec }))), "step", "ms per round", { scatter: true, points: 3 });
+
+function tauPanel(g, ranks) {
+  const r = ranks[0], a = r.avgs || [];
+  line(card(g, "Steps between rounds (τ)", "fixed τ is flat; drift-triggered averaging changes it on its own", "alt"),
+    [{ label: "τ actually used", data: a.slice(1).map((x, i) => ({ x: x.step, y: x.step - a[i].step })), borderColor: "#bb9af7", stepped: true }],
+    "step", "steps");
+}
+
+function bytesPanel(g, ranks) {
+  const r = ranks[0]; let sum = 0;
+  line(card(g, "Bytes sent in averaging", `rank ${r.meta.rank}, cumulative`),
+    [{ label: "MB", data: (r.avgs || []).map(a => ({ x: a.step, y: (sum += a.bytes) / 1e6 })), borderColor: "#7dcfff", fill: false }],
+    "step", "MB");
+}
+
+const spreadPanel = (g, ranks) => line(card(g, "Disagreement between ranks", "max − min training loss at the same step (drops after each average)", "alt"),
+  [{ label: "loss spread", data: lossSpread(ranks), borderColor: "#ff9e64" }], "step", "loss");
+
+function breakdownPanel(g, ranks) {
+  const s = rk => last(rk.steps, { t: 0, row_s: 0, col_s: 0, drift_s: 0 });
+  stacked(card(g, "Where the time goes", "per rank, so far"), ranks.map(rk => `rank ${rk.meta.rank}`), [
+    { label: "compute", data: ranks.map(rk => s(rk).t - s(rk).row_s - s(rk).col_s - s(rk).drift_s), backgroundColor: PART.compute, borderRadius: 4 },
+    { label: "row comm", data: ranks.map(rk => s(rk).row_s), backgroundColor: PART.row, borderRadius: 4 },
+    { label: "column comm", data: ranks.map(rk => s(rk).col_s + s(rk).drift_s), backgroundColor: PART.col, borderRadius: 4 },
+  ]);
+}
+
+// ============================================================ views
+function renderAll(v) {
+  kpis(v, run.ranks);
+  const g = document.createElement("div"); g.className = "grid"; v.appendChild(g);
+  gridMap(g); lossPanel(g, run.ranks); evalPanel(g); stepTimePanel(g, run.ranks);
+  breakdownPanel(g, run.ranks); commSharePanel(g, run.ranks); commTotalsPanel(g, run.ranks);
+  roundsPanel(g, run.ranks); tauPanel(g, run.ranks); bytesPanel(g, run.ranks); spreadPanel(g, run.ranks);
+}
+
+function renderNode(v, node) {
+  const ranks = nodesOf()[node] || [];
+  kpis(v, ranks);
+  const g = document.createElement("div"); g.className = "grid"; v.appendChild(g);
+  lossPanel(g, ranks); stepTimePanel(g, ranks); breakdownPanel(g, ranks); commTotalsPanel(g, ranks);
+  commSharePanel(g, ranks); roundsPanel(g, ranks); tauPanel(g, ranks); bytesPanel(g, ranks);
+}
+
+function renderRail() {
+  const nodes = Object.keys(nodesOf());
+  const rail = document.getElementById("rail");
+  rail.innerHTML = "";
+  [["all", "All", "all nodes"], ...nodes.map((n, i) => [n, `N${i}`, n])].forEach(([key, text, title]) => {
     const b = document.createElement("button");
-    b.textContent = n === "overview" ? "All nodes" : n; b.className = n === tab ? "on" : "";
-    b.onclick = () => { tab = n; render(); };
-    t.appendChild(b);
-  }
+    b.textContent = text; b.title = title; b.className = key === view ? "on" : "";
+    b.onclick = () => { view = key; lastKey = ""; render(); };
+    rail.appendChild(b);
+  });
 }
 
 function render() {
   charts.forEach(c => c.destroy()); charts = [];
   const v = document.getElementById("view"); v.innerHTML = "";
-  if (!run || !run.ranks.length) { v.textContent = "No live data yet (start salt.py with --live-dir results/live)."; return; }
-  const m = run.ranks[0].meta;
-  document.getElementById("info").textContent = `${m.mode}  grid ${m.R}x${m.C}  P=${m.P}  data ${m.data}  nodes ${Object.keys(nodesOf(run)).length}`;
-  if (tab !== "overview" && !nodesOf(run)[tab]) tab = "overview";
-  renderTabs();
-  tab === "overview" ? overview(v) : nodeView(tab, v);
+  if (!run || !run.ranks.length) { v.innerHTML = `<div class="card empty">No live data yet. Start salt.py with --live-dir results/live.</div>`; return; }
+  const m = run.ranks[0].meta, nodes = Object.keys(nodesOf());
+  document.getElementById("info").textContent =
+    `${m.mode} · grid ${m.R}×${m.C} · P=${m.P} · ${nodes.length} node(s) · ${m.data} · H=${m.hidden ?? "?"} · B=${m.batch ?? "?"} · avg ${m.avg ?? "?"}`;
+  if (view !== "all" && !nodesOf()[view]) view = "all";
+  renderRail();
+  view === "all" ? renderAll(v) : renderNode(v, view);
 }
 
 async function refresh() {
@@ -176,9 +294,15 @@ async function refresh() {
   const keep = sel.value;
   sel.innerHTML = runs.map(r => `<option>${r}</option>`).join("");
   sel.value = runs.includes(keep) ? keep : (runs[0] || "");
-  if (sel.value) run = await getJSON("/api/run/" + encodeURIComponent(sel.value));
+  run = sel.value ? await getJSON("/api/run/" + encodeURIComponent(sel.value)) : null;
+  const key = run ? run.name + view + run.ranks.map(r => r.steps.length + "." + r.evals.length + "." + (r.avgs || []).length).join() : "";
+  if (key === lastKey) return;            // nothing new: keep the page still
+  lastKey = key;
+  const y = window.scrollY;
   render();
+  window.scrollTo(0, y);                  // keep the reader's place while it updates
 }
+let lastKey = "";
 
 document.getElementById("run").onchange = refresh;
 refresh();

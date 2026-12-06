@@ -27,7 +27,8 @@ class LiveLog:
         self.file = open(folder / f"rank{grid.rank:03d}.jsonl", "w", buffering=1)   # line-buffered
         self._write({"type": "meta", "rank": grid.rank, "r": grid.r, "c": grid.c,
                      "node": MPI.Get_processor_name(), "R": grid.R, "C": grid.C, "P": grid.size,
-                     "mode": args.mode, "data": args.data})
+                     "mode": args.mode, "data": args.data, "batch": args.batch, "hidden": args.hidden,
+                     "avg": args.avg, "tau": args.tau, "lr": args.lr, "threads": args.threads})
 
     def _write(self, obj):
         self.file.write(json.dumps(obj) + "\n")
