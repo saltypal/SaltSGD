@@ -3,7 +3,7 @@
 Runs on the main node (node 0). Reads the per-rank live files that salt.py writes with --live-dir
 (collected from the other nodes by dashboard/sync_live.sh) and serves:
     /                  the page (dashboard/index.html)
-    /api/runs          the run names, newest first
+    /api/runs          [name, processes, machines] per run, newest first
     /api/run/<name>    every rank's meta, step, eval and averaging-round lines
 
     python dashboard/server.py --live-dir results/live --port 8080
@@ -45,6 +45,22 @@ def list_runs(live_dir):
     return [p.name for p in runs]
 
 
+def run_shape(folder):
+    """(processes, machines) of one run, from the first line of each rank file."""
+    nodes, procs = set(), 0
+    for f in folder.glob("rank*.jsonl"):
+        with f.open() as fh:
+            try:
+                nodes.add(json.loads(fh.readline()).get("node")); procs += 1
+            except json.JSONDecodeError:
+                pass
+    return procs, len(nodes)
+
+
+def list_runs_with_shape(live_dir):
+    return [[n, *run_shape(Path(live_dir) / n)] for n in list_runs(live_dir)]
+
+
 def read_run(live_dir, name):
     folder = Path(live_dir) / name
     if folder.parent != Path(live_dir) or not folder.is_dir():
@@ -66,7 +82,7 @@ def make_handler(live_dir):
             if self.path in ("/", "/index.html"):
                 self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/api/runs":
-                self.send(200, json.dumps(list_runs(live_dir)), "application/json")
+                self.send(200, json.dumps(list_runs_with_shape(live_dir)), "application/json")
             elif self.path.startswith("/api/run/"):
                 run = read_run(live_dir, unquote(self.path[len("/api/run/"):]))
                 if run is None:

@@ -121,9 +121,9 @@ function methodOf(name) {                  // "A2_s0_2d_drift" -> "2D grid + ada
   const key = Object.keys(METHOD).sort((a, b) => b.length - a.length).find(k => name.endsWith("_" + k) || name === k);
   return key ? METHOD[key] : name;
 }
-function niceRunName(name) {               // "A2_s0_ddp" -> "A2 · MPI data parallel · seed 0"
-  const exp = (name.match(/^(A\d+|DEMO)/) || [""])[0], seed = (name.match(/_s(\d+)_/) || [])[1];
-  return [exp, methodOf(name), seed !== undefined ? "seed " + seed : ""].filter(Boolean).join(" · ");
+function niceRunName([name, procs, machines]) {   // -> "Feature split · 4 processes on 2 machines"
+  const p = procs === 1 ? "1 process" : `${procs} processes`, m = machines === 1 ? "1 machine" : `${machines} machines`;
+  return `${methodOf(name)} · ${p} on ${m}`;
 }
 
 // ============================================================ data helpers
@@ -351,9 +351,9 @@ function render() {
 
 async function refresh() {
   const sel = document.getElementById("run");
-  const runs = await getJSON("/api/runs");
+  const list = await getJSON("/api/runs"), runs = list.map(r => r[0]);
   const keep = sel.value;
-  sel.innerHTML = runs.map(r => `<option value="${r}">${niceRunName(r)}</option>`).join("");
+  sel.innerHTML = list.map(r => `<option value="${r[0]}">${niceRunName(r)}</option>`).join("");
   // follow the newest run automatically, unless the viewer picked an older one from the list
   sel.value = (pinned && runs.includes(keep)) ? keep : (runs[0] || "");
   run = sel.value ? await getJSON("/api/run/" + encodeURIComponent(sel.value)) : null;
