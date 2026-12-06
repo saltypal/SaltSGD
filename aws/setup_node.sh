@@ -78,10 +78,7 @@ step_targets() { [[ -s "$PROJECT_DIR/results/targets.json" ]] || die "results/ta
 
 # ---- live dashboard on node 0 (port 8080; security group: 8080 from your IP) ------------
 step_dashboard() {
-  ssh_node 0 "cd $REMOTE_DIR && mkdir -p results/live results/aws/logs
-    pkill -f dashboard/server.py; pkill -f dashboard/sync_live.sh; true
-    nohup .venv/bin/python dashboard/server.py --live-dir results/live --port 8080 > results/aws/logs/dashboard.log 2>&1 &
-    nohup dashboard/sync_live.sh hostfiles/hosts_all 3 > /dev/null 2>&1 &"
+  ssh_node 0 "cd $REMOTE_DIR && bash dashboard/start.sh hostfiles/hosts_all 8080"
   log "dashboard: http://${NODE_PUB[0]}:8080  (or: ssh -L 8080:localhost:8080 ubuntu@${NODE_PUB[0]})"
 }
 
