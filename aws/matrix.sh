@@ -131,7 +131,7 @@ matrix_A4() {
 # A5  averaging schedules on the best 2D shape (own contribution: drift)
 matrix_A5() {
   local t d
-  for t in 1 4 8 16 64; do job_2d "A5_fixed_tau$t" url_k16 "$CORES" 1 --avg fixed --tau "$t"; done
+  for t in ${A5_TAUS:-1 4 8 16 64}; do job_2d "A5_fixed_tau$t" url_k16 "$CORES" 1 --avg fixed --tau "$t"; done
   job_2d A5_adacomm   url_k16 "$CORES" 1 --avg adacomm
   job_2d A5_postlocal url_k16 "$CORES" 1 --avg postlocal
   for d in 1e-4 1e-3 1e-2; do job_2d "A5_drift_$d" url_k16 "$CORES" 1 --avg drift --drift "$d"; done
