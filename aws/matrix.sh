@@ -198,6 +198,20 @@ matrix_A12() {
   for b in 32 128 512; do job_2d "A12_batch$b" url_k16 "$CORES" 1 --batch "$b"; done
 }
 
+# S   speed: one process per machine, so every process has a whole physical core
+#     (an m7i-flex.large has 1 core + its hyper-thread; two processes on one node share that core).
+#     serial with 2 threads = the fair one-machine baseline; feature split and 2D + adaptive tau across machines.
+matrix_S() {
+  local n
+  salt_job S_serial_thr2 1 1 2 url_k16 serial 1 1
+  for n in $(node_counts); do
+    ((n == 1)) && continue
+    salt_job "S_fsplit_n$n" "$n" 1 1 url_k16 fsplit 1 "$n"
+    ((n >= 4)) && salt_job "S_2d_drift_n${n}" "$n" 1 1 url_k16 2d 2 "$((n / 2))" --avg drift --drift 1e-3
+  done
+  return 0
+}
+
 # DEMO  one live 2D run on every node (for the presentation; a new name each time, so it always runs)
 matrix_DEMO() {
   local MAX_TIME=${DEMO_TIME:-120} STOP_FLAG=""
