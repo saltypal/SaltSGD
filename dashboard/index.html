@@ -100,7 +100,7 @@ const REFRESH_MS = 3000;
 // matplotlib tab10
 const COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf",
                 "#aec7e8", "#ffbb78", "#98df8a", "#ff9896", "#c5b0d5", "#c49c94"];
-const PART = { compute: "#1f77b4", row: "#ff7f0e", col: "#2ca02c" };
+const PART = { compute: "#9e9e9e", row: "#1f77b4", col: "#d62728" };   // grey = maths, blue = same machine, red = network
 Chart.defaults.color = "#222";
 Chart.defaults.borderColor = "#d9d9d9";
 Chart.defaults.font.family = '"DejaVu Sans", "DM Sans", Arial, sans-serif';
@@ -193,13 +193,16 @@ function line(canvas, datasets, xLabel, yLabel, opts = {}) {
   }));
 }
 
-function stacked(canvas, labels, parts) {
+function stacked(canvas, labels, parts) {      // horizontal 100% bars, one per process
+  const totals = labels.map((_, i) => parts.reduce((a, p) => a + p.data[i], 0) || 1);
+  parts.forEach(p => { p.raw = p.data; p.data = p.data.map((v, i) => 100 * v / totals[i]); });
   charts.push(new Chart(canvas, {
     type: "bar", data: { labels, datasets: parts },
-    options: { animation: false, maintainAspectRatio: false, datasets: { bar: { maxBarThickness: 46, borderSkipped: false } },
-      scales: { x: { stacked: true, grid: { display: false }, border: { display: true, color: "#222" } },
-                y: { stacked: true, grid: { color: "#e5e5e5" }, border: { display: true, color: "#222" }, title: { display: true, text: "seconds" }, ticks: { maxTicksLimit: 5 } } },
-      plugins: { legend: { position: "bottom", labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "line", padding: 12 } } } }
+    options: { indexAxis: "y", animation: false, maintainAspectRatio: false, datasets: { bar: { maxBarThickness: 28, borderSkipped: false } },
+      scales: { x: { stacked: true, max: 100, grid: { color: "#e5e5e5" }, border: { display: true, color: "#222" }, title: { display: true, text: "% of training time" } },
+                y: { stacked: true, grid: { display: false }, border: { display: true, color: "#222" } } },
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 16, boxHeight: 12, usePointStyle: false, padding: 14, font: { size: 12 } } },
+                 tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.x.toFixed(0)}%  (${c.dataset.raw[c.dataIndex].toFixed(1)} s)` } } } }
   }));
 }
 
@@ -273,12 +276,12 @@ function commTotalsPanel(g, ranks) {
 const roundsPanel = (g, ranks) => line(card(g, "Averaging rounds"),
   perRank(ranks, rk => (rk.avgs || []).map(a => ({ x: a.step, y: 1000 * a.sec }))), "step", "ms per round", { scatter: true, points: 3 });
 
-function tauPanel(g, ranks) {
-  const r = ranks[0], a = r.avgs || [];
-  line(card(g, "Steps between averaging (τ)"),
-    [{ label: "τ actually used", data: a.slice(1).map((x, i) => ({ x: x.step, y: x.step - a[i].step })),
-       borderColor: "#9467bd", backgroundColor: fade("#9467bd", .15), fill: false, stepped: true, tension: 0 }],
-    "step", "steps", { zero: true });
+function tauPanel(g, ranks) {          // one dot per averaging round: when it happened and how many so far
+  const a = ranks[0].avgs || [];
+  line(card(g, "Averaging rounds across machines"),
+    [{ label: "rounds so far", data: a.map((x, i) => ({ x: x.step, y: i + 1 })), borderColor: "#d62728", backgroundColor: "#d62728",
+       stepped: true, fill: false, hideLegend: true }],
+    "step", "rounds", { zero: true, points: 2.5 });
 }
 
 function bytesPanel(g, ranks) {
@@ -295,9 +298,9 @@ const spreadPanel = (g, ranks) => line(card(g, "Loss spread across ranks"),
 function breakdownPanel(g, ranks) {
   const s = rk => last(rk.steps, { t: 0, row_s: 0, col_s: 0, drift_s: 0 });
   stacked(card(g, "Time: computing vs talking"), ranks.map(rk => `process ${rk.meta.rank}`), [
-    { label: "computing", data: ranks.map(rk => s(rk).t - s(rk).row_s - s(rk).col_s - s(rk).drift_s), backgroundColor: PART.compute, borderRadius: 0 },
-    { label: "talking inside machine", data: ranks.map(rk => s(rk).row_s), backgroundColor: PART.row, borderRadius: 0 },
-    { label: "talking across machines", data: ranks.map(rk => s(rk).col_s + s(rk).drift_s), backgroundColor: PART.col, borderRadius: 0 },
+    { label: "computing (maths)", data: ranks.map(rk => s(rk).t - s(rk).row_s - s(rk).col_s - s(rk).drift_s), backgroundColor: PART.compute, borderRadius: 0 },
+    { label: "talking inside machine (shared memory)", data: ranks.map(rk => s(rk).row_s), backgroundColor: PART.row, borderRadius: 0 },
+    { label: "talking across machines (network)", data: ranks.map(rk => s(rk).col_s + s(rk).drift_s), backgroundColor: PART.col, borderRadius: 0 },
   ]);
 }
 

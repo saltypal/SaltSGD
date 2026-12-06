@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy results/aws (JSON + logs + bench + evidence) from every node to the laptop. Never deletes anything.
+# Copy results/aws and results/live (JSON + logs + bench + evidence) from every node to the laptop. Never deletes anything.
 # Usage:  ./collect.sh            one pass
 #         ./collect.sh --loop 20  repeat every 20 minutes until Ctrl+C
 set -euo pipefail
@@ -10,8 +10,9 @@ LOOP_MIN=0
 
 collect_from() {
   local n=$1
-  mkdir -p "$RESULTS_DIR"
+  mkdir -p "$RESULTS_DIR/live"
   rsync_from_node "$n" "$REMOTE_DIR/results/aws/" "$RESULTS_DIR/" \
+    && rsync_from_node "$n" "$REMOTE_DIR/results/live/" "$RESULTS_DIR/live/" \
     && log "node$n: collected" || { log "node$n: collect FAILED"; return 1; }
 }
 
