@@ -198,6 +198,7 @@ function line(canvas, datasets, xLabel, yLabel, opts = {}) {
 }
 
 function stacked(canvas, labels, parts) {      // horizontal 100% bars, one per process
+  parts = parts.filter(p => p.data.some(v => v > 0));          // no empty legend entries (e.g. no averaging)
   const totals = labels.map((_, i) => parts.reduce((a, p) => a + p.data[i], 0) || 1);
   parts.forEach(p => { p.raw = p.data; p.data = p.data.map((v, i) => 100 * v / totals[i]); });
   charts.push(new Chart(canvas, {
