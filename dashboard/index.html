@@ -130,8 +130,9 @@ const testOf = name => (TEST.find(([p]) => name.startsWith(p)) || ["", "Other"])
 
 function niceRunName([name, procs, machines, m = {}]) {   // -> "2D grid 4×2 · drift 1e-3 · 8 processes on 4 machines"
   const p = procs === 1 ? "1 process" : `${procs} processes`, mc = machines === 1 ? "1 machine" : `${machines} machines`;
-  const bits = [methodOf(name) + (m.R && m.R * m.C > 1 ? ` ${m.R}×${m.C}` : "")];
-  if (m.data && m.data !== "url_k16") bits.push(m.data);
+  const method = methodOf(name) !== name ? methodOf(name) : (METHOD[m.mode] || name);
+  const bits = [method + (m.R && m.R * m.C > 1 ? ` ${m.R}×${m.C}` : "")];
+  if (m.data && (m.data !== "url_k16" || name.startsWith("A6_"))) bits.push(m.data);
   const drift = name.match(/drift_(1e-\d)/);
   if (drift) bits.push("drift " + drift[1]);
   else if (m.avg === "fixed" && name.startsWith("A5_")) bits.push("fixed τ " + m.tau);
@@ -140,7 +141,6 @@ function niceRunName([name, procs, machines, m = {}]) {   // -> "2D grid 4×2 ·
   if (name.startsWith("A12_")) bits.push("batch " + m.batch);
   if (name.includes("scattered")) bits.push("team spread across machines");
   if (name.includes("inside_node")) bits.push("team inside one machine");
-  if (name.includes("oldcheck")) bits.push("old slow check");
   return `${bits.join(" · ")} — ${p} on ${mc}`;
 }
 
