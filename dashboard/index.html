@@ -56,7 +56,7 @@
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 10px; }
   .card.deep { background: var(--card-deep); }
   .card h3 { margin: 0 0 10px; font-weight: 500; font-size: 14px; color: var(--text); }
-  .card .plot { position: relative; height: 240px; }
+  .card .plot { position: relative; height: 250px; background: #fff; border-radius: 6px; padding: 8px 10px 4px; }
 
   /* ---- grid map (who holds which rows x features) ---- */
   .map { display: grid; gap: 6px; margin-top: 8px; }
@@ -86,16 +86,17 @@
 <script>
 // ============================================================ settings
 const REFRESH_MS = 3000;
-const COLORS = ["#7aa2f7", "#e0af68", "#9ece6a", "#f7768e", "#bb9af7", "#7dcfff", "#ff9e64", "#c0caf5",
-                "#2ac3de", "#d6a75c", "#73daca", "#db4b4b", "#9d7cd8", "#41a6b5", "#e5c07b", "#a9b1d6"];
-const PART = { compute: "#7aa2f7", row: "#e0af68", col: "#9ece6a" };
-Chart.defaults.color = "#9ca7b9";
-Chart.defaults.borderColor = "rgba(255,255,255,.05)";
-Chart.defaults.font.family = '"DM Sans", system-ui, sans-serif';
+// matplotlib tab10
+const COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf",
+                "#aec7e8", "#ffbb78", "#98df8a", "#ff9896", "#c5b0d5", "#c49c94"];
+const PART = { compute: "#1f77b4", row: "#ff7f0e", col: "#2ca02c" };
+Chart.defaults.color = "#222";
+Chart.defaults.borderColor = "#d9d9d9";
+Chart.defaults.font.family = '"DejaVu Sans", "DM Sans", Arial, sans-serif';
 Chart.defaults.font.size = 11;
 Object.assign(Chart.defaults.plugins.tooltip, {
-  backgroundColor: "#1b1f27", borderColor: "rgba(255,255,255,.12)", borderWidth: 1, padding: 10,
-  titleColor: "#f0f3f9", bodyColor: "#c9d1e0", cornerRadius: 8, boxPadding: 4, usePointStyle: true });
+  backgroundColor: "#ffffff", borderColor: "#222", borderWidth: 1, padding: 8,
+  titleColor: "#111", bodyColor: "#222", cornerRadius: 2, boxPadding: 4, usePointStyle: true });
 const SMOOTH = 0.9;                        // EMA weight for noisy per-step series
 
 let run = null, view = "all", charts = [];
@@ -156,16 +157,16 @@ function line(canvas, datasets, xLabel, yLabel, opts = {}) {
     options: {
       animation: false, parsing: false, normalized: true, maintainAspectRatio: false,
       interaction: { mode: "nearest", axis: "x", intersect: false },
-      elements: { point: { radius: opts.points ?? 0, hoverRadius: 4 }, line: { borderWidth: 2, tension: 0.3, borderCapStyle: "round" } },
+      elements: { point: { radius: opts.points ?? 0, hoverRadius: 4 }, line: { borderWidth: 1.5, tension: 0 } },
       scales: {
-        x: { type: "linear", grid: { display: false }, border: { display: false },
+        x: { type: "linear", grid: { color: "#e5e5e5", tickColor: "#222", tickLength: 4 }, border: { display: true, color: "#222", dash: [] },
              title: { display: true, text: xLabel }, ticks: { maxTicksLimit: 6 } },
-        y: { type: opts.logY ? "logarithmic" : "linear", border: { display: false }, beginAtZero: !!opts.zero,
+        y: { type: opts.logY ? "logarithmic" : "linear", grid: { color: "#e5e5e5", tickColor: "#222", tickLength: 4 }, border: { display: true, color: "#222" }, beginAtZero: !!opts.zero,
              title: { display: true, text: yLabel }, ticks: { maxTicksLimit: 5, callback: opts.yFmt } },
-        ...(opts.y2 ? { y2: { position: "right", grid: { display: false }, border: { display: false },
+        ...(opts.y2 ? { y2: { position: "right", grid: { display: false }, border: { display: true, color: "#222" },
                               title: { display: true, text: opts.y2 }, ticks: { maxTicksLimit: 5 } } } : {}) },
       plugins: { legend: { display: datasets.filter(d => !d.hideLegend).length <= 8, position: "bottom",
-                           labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", padding: 14,
+                           labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "line", padding: 12,
                                      filter: (item, data) => !data.datasets[item.datasetIndex].hideLegend } } } }
   }));
 }
@@ -174,9 +175,9 @@ function stacked(canvas, labels, parts) {
   charts.push(new Chart(canvas, {
     type: "bar", data: { labels, datasets: parts },
     options: { animation: false, maintainAspectRatio: false, datasets: { bar: { maxBarThickness: 46, borderSkipped: false } },
-      scales: { x: { stacked: true, grid: { display: false }, border: { display: false } },
-                y: { stacked: true, border: { display: false }, title: { display: true, text: "seconds" }, ticks: { maxTicksLimit: 5 } } },
-      plugins: { legend: { position: "bottom", labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", padding: 14 } } } }
+      scales: { x: { stacked: true, grid: { display: false }, border: { display: true, color: "#222" } },
+                y: { stacked: true, grid: { color: "#e5e5e5" }, border: { display: true, color: "#222" }, title: { display: true, text: "seconds" }, ticks: { maxTicksLimit: 5 } } },
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "line", padding: 12 } } } }
   }));
 }
 
@@ -227,10 +228,10 @@ function evalPanel(g) {
   const ev = rank0().evals;
   const g2 = card(g, "Eval accuracy and loss");
   const ctx = g2.getContext("2d"), grad = ctx.createLinearGradient(0, 0, 0, 240);
-  grad.addColorStop(0, fade("#9ece6a", .35)); grad.addColorStop(1, fade("#9ece6a", 0));
+  grad.addColorStop(0, fade("#2ca02c", .35)); grad.addColorStop(1, fade("#2ca02c", 0));
   line(g2, [
-    { label: "accuracy", data: ev.map(e => ({ x: e.t, y: 100 * e.acc })), borderColor: "#9ece6a", backgroundColor: grad, fill: true, yAxisID: "y", pointRadius: 2.5 },
-    { label: "loss", data: ev.map(e => ({ x: e.t, y: e.loss })), borderColor: "#f7768e", backgroundColor: "#f7768e", yAxisID: "y2", pointRadius: 2.5, borderDash: [5, 4] },
+    { label: "accuracy", data: ev.map(e => ({ x: e.t, y: 100 * e.acc })), borderColor: "#2ca02c", fill: false, yAxisID: "y", pointRadius: 2.5 },
+    { label: "loss", data: ev.map(e => ({ x: e.t, y: e.loss })), borderColor: "#d62728", backgroundColor: "#d62728", yAxisID: "y2", pointRadius: 2.5, borderDash: [5, 4] },
   ], "training time (s)", "accuracy (%)", { y2: "loss", yFmt: v => v.toFixed(1) });
 }
 
@@ -255,27 +256,27 @@ function tauPanel(g, ranks) {
   const r = ranks[0], a = r.avgs || [];
   line(card(g, "Steps between rounds (τ)"),
     [{ label: "τ actually used", data: a.slice(1).map((x, i) => ({ x: x.step, y: x.step - a[i].step })),
-       borderColor: "#bb9af7", backgroundColor: fade("#bb9af7", .15), fill: true, stepped: true, tension: 0 }],
+       borderColor: "#9467bd", backgroundColor: fade("#9467bd", .15), fill: false, stepped: true, tension: 0 }],
     "step", "steps", { zero: true });
 }
 
 function bytesPanel(g, ranks) {
   const r = ranks[0]; let sum = 0;
   line(card(g, "Averaging traffic"),
-    [{ label: "MB", data: (r.avgs || []).map(a => ({ x: a.step, y: (sum += a.bytes) / 1e6 })), borderColor: "#7dcfff", backgroundColor: fade("#7dcfff", .12), fill: true }],
+    [{ label: "MB", data: (r.avgs || []).map(a => ({ x: a.step, y: (sum += a.bytes) / 1e6 })), borderColor: "#17becf", fill: false }],
     "step", "MB", { zero: true });
 }
 
 const spreadPanel = (g, ranks) => line(card(g, "Loss spread across ranks"),
-  [{ label: "loss spread", data: ema(lossSpread(ranks), 0.6), borderColor: "#ff9e64", backgroundColor: fade("#ff9e64", .12), fill: true }],
+  [{ label: "loss spread", data: ema(lossSpread(ranks), 0.6), borderColor: "#ff7f0e", fill: false }],
   "step", "max − min loss", { zero: true });
 
 function breakdownPanel(g, ranks) {
   const s = rk => last(rk.steps, { t: 0, row_s: 0, col_s: 0, drift_s: 0 });
   stacked(card(g, "Time breakdown"), ranks.map(rk => `rank ${rk.meta.rank}`), [
-    { label: "compute", data: ranks.map(rk => s(rk).t - s(rk).row_s - s(rk).col_s - s(rk).drift_s), backgroundColor: PART.compute, borderRadius: 4 },
-    { label: "row comm", data: ranks.map(rk => s(rk).row_s), backgroundColor: PART.row, borderRadius: 4 },
-    { label: "column comm", data: ranks.map(rk => s(rk).col_s + s(rk).drift_s), backgroundColor: PART.col, borderRadius: 4 },
+    { label: "compute", data: ranks.map(rk => s(rk).t - s(rk).row_s - s(rk).col_s - s(rk).drift_s), backgroundColor: PART.compute, borderRadius: 0 },
+    { label: "row comm", data: ranks.map(rk => s(rk).row_s), backgroundColor: PART.row, borderRadius: 0 },
+    { label: "column comm", data: ranks.map(rk => s(rk).col_s + s(rk).drift_s), backgroundColor: PART.col, borderRadius: 0 },
   ]);
 }
 
