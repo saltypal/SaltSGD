@@ -39,6 +39,7 @@ def build_parser():
     a("--warm", type=int, default=500)
     a("--check", type=int, default=4)
     a("--drift", type=float, default=1e-3)
+    a("--drift-sample", type=int, default=1 << 16, help="weights sampled per rank for the drift measure")
     a("--tau-max", type=int, default=256)
     a("--fp16-avg", action="store_true")
     a("--no-row-sync", action="store_true", help="skip the Bcast of replicated params (test T4 only)")

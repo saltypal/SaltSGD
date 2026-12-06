@@ -56,7 +56,8 @@ class Trainer:
         if args.mode in WEIGHT_AVERAGING_MODES:
             self.flat = FlatParams(*model.param_groups())
             self.averager = Averager(self.flat, grid, stats, fp16=args.fp16_avg,
-                                     row_sync=not args.no_row_sync, track_drift=args.avg == "drift")
+                                     row_sync=not args.no_row_sync, track_drift=args.avg == "drift",
+                                     drift_sample=args.drift_sample)
         elif args.mode == "ddp":
             self.grads = FlatGrads(model.parameters())
         elif args.mode == "torchddp":
