@@ -49,7 +49,7 @@ MPICH_VER="5.0.2"
 MPI4PY_VER="4.1.2"
 
 # ---- code: nodes git clone / pull this public repo (empty = rsync from the laptop instead)
-REPO_URL="${REPO_URL:-}"
+REPO_URL="${REPO_URL:-https://github.com/saltypal/SaltSGD.git}"
 REPO_BRANCH="${REPO_BRANCH:-main}"
 
 # ---- data in S3 (prepared + packed on the laptop; nodes download with an instance profile, no keys)
