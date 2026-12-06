@@ -50,12 +50,20 @@ timeout $((J_MAXT[i] + 600)) .venv/bin/mpirun -f hostfiles/$HOSTFILE_NAME $iface
 CMD
 }
 
+# Packets the launcher's network card held back because the instance's bandwidth allowance was exceeded
+# (ENA counter). A big rise during a run = that run was throttled (m7i-flex burst network ran out).
+net_exceeded() {
+  is_dry && { echo 0; return; }
+  ssh_node "$LAUNCHER" 'i=$(ip -o -4 route show to default | awk "{print \$5}"); ethtool -S $i | awk "/bw_out_allowance_exceeded/{print \$2}"' 2>/dev/null || echo 0
+}
+
 run_job() {
-  local i=$1 name="${J_NAME[$1]}" t0=$SECONDS
+  local i=$1 name="${J_NAME[$1]}" t0=$SECONDS before
   if remote_json_exists "${J_OUT[i]}"; then log "skip $name (JSON exists)"; return 0; fi
+  before=$(net_exceeded)
   log "RUN  $name  (P=${J_P[i]}, ppn=${J_PPN[i]}, threads=${J_THREADS[i]}, cap ${J_MAXT[i]}s)"
   if ssh_node "$LAUNCHER" "$(remote_command "$i")"; then
-    log "DONE $name in $((SECONDS - t0))s"
+    log "DONE $name in $((SECONDS - t0))s  (launcher packets over bandwidth allowance: +$(( $(net_exceeded) - before )))"
   else
     log "FAIL $name after $((SECONDS - t0))s: see results/aws/logs/$name.log on node$LAUNCHER"
     FAILED+=("$name")

@@ -212,6 +212,45 @@ matrix_S() {
   return 0
 }
 
+# ---- re-runs after the 18:35 network throttling (new names, so the throttled JSONs stay for the report) ----
+# Heavy runs get a short cap: on these datasets there is no target, the measure is time per step.
+matrix_A11r() {
+  job_2d A11r_fp32 url_k16 "$CORES" 1
+  job_2d A11r_fp16 url_k16 "$CORES" 1 --fp16-avg
+}
+matrix_A12r() {
+  local b
+  for b in 32 128 512; do job_2d "A12r_batch$b" url_k16 "$CORES" 1 --batch "$b"; done
+}
+matrix_A6r() {
+  local MAX_TIME=${A6R_TIME:-60}
+  job_2d  A6r_k18 url_k18 "$CORES" 1
+  job_2d  A6r_k20 url_k20 "$CORES" 1
+  job_ddp A6r_k18 url_k18 "$CORES" 1
+}
+# A9r model width on url (hidden 128/256/512): DDP vs 2D
+matrix_A9r() {
+  local h
+  for h in 128 256 512; do job_2d "A9r_h$h" url_k16 "$CORES" 1 --hidden "$h"; done
+  for h in 128 256 512; do job_ddp "A9r_h$h" url_k16 "$CORES" 1 --hidden "$h"; done
+}
+# A7r dataset size on url with our method (2D + drift): strong = all rows, weak = rows grow with the nodes
+matrix_A7r() {
+  local n frac
+  for n in $(node_counts); do
+    frac=$(awk -v n="$n" -v N="$NODES" 'BEGIN{printf "%.4g", n/N}')
+    salt_at "A7r_strong_n$n" "$n" "$CORES" url_k16 2d --avg drift --frac 1.0
+    salt_at "A7r_weak_n$n"   "$n" "$CORES" url_k16 2d --avg drift --frac "$frac"
+  done
+}
+# A3r machine scaling on url: 2D + drift vs DDP, 1..NODES machines, ppn = CORES (up to 16 processes)
+matrix_A3r() {
+  local n
+  for n in $(node_counts); do salt_at "A3r_2d_drift_n$n" "$n" "$CORES" url_k16 2d --avg drift; done
+  for n in $(node_counts); do ((n > 1)) && salt_at "A3r_ddp_n$n" "$n" "$CORES" url_k16 ddp --max-time "${DDP_TIME:-45}"; done
+  return 0
+}
+
 # DEMO  one live 2D run on every node (for the presentation; a new name each time, so it always runs)
 matrix_DEMO() {
   local MAX_TIME=${DEMO_TIME:-120} STOP_FLAG=""
