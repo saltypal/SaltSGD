@@ -78,6 +78,7 @@
     <h1><span class="owner">SaltyPal's</span> SaltSGD<span class="dot">.</span></h1>
     <select id="run" title="run"></select>
     <span class="sub" id="info"></span>
+    <span class="sub" id="live">● live</span>
   </header>
   <div id="view"></div>
 </main>
@@ -331,7 +332,8 @@ async function refresh() {
   const runs = await getJSON("/api/runs");
   const keep = sel.value;
   sel.innerHTML = runs.map(r => `<option value="${r}">${niceRunName(r)}</option>`).join("");
-  sel.value = runs.includes(keep) ? keep : (runs[0] || "");
+  // follow the newest run automatically, unless the viewer picked an older one from the list
+  sel.value = (pinned && runs.includes(keep)) ? keep : (runs[0] || "");
   run = sel.value ? await getJSON("/api/run/" + encodeURIComponent(sel.value)) : null;
   const key = run ? run.name + view + run.ranks.map(r => r.steps.length + "." + r.evals.length + "." + (r.avgs || []).length).join() : "";
   if (key === lastKey) return;            // nothing new: keep the page still
@@ -342,7 +344,8 @@ async function refresh() {
 }
 let lastKey = "";
 
-document.getElementById("run").onchange = refresh;
+let pinned = false;
+document.getElementById("run").onchange = e => { pinned = e.target.selectedIndex > 0; lastKey = ""; refresh(); };
 refresh();
 setInterval(refresh, REFRESH_MS);
 </script>
