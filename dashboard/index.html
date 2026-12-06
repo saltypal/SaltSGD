@@ -90,8 +90,13 @@ const COLORS = ["#7aa2f7", "#e0af68", "#9ece6a", "#f7768e", "#bb9af7", "#7dcfff"
                 "#2ac3de", "#d6a75c", "#73daca", "#db4b4b", "#9d7cd8", "#41a6b5", "#e5c07b", "#a9b1d6"];
 const PART = { compute: "#7aa2f7", row: "#e0af68", col: "#9ece6a" };
 Chart.defaults.color = "#9ca7b9";
-Chart.defaults.borderColor = "rgba(255,255,255,.06)";
+Chart.defaults.borderColor = "rgba(255,255,255,.05)";
 Chart.defaults.font.family = '"DM Sans", system-ui, sans-serif';
+Chart.defaults.font.size = 11;
+Object.assign(Chart.defaults.plugins.tooltip, {
+  backgroundColor: "#1b1f27", borderColor: "rgba(255,255,255,.12)", borderWidth: 1, padding: 10,
+  titleColor: "#f0f3f9", bodyColor: "#c9d1e0", cornerRadius: 8, boxPadding: 4, usePointStyle: true });
+const SMOOTH = 0.9;                        // EMA weight for noisy per-step series
 
 let run = null, view = "all", charts = [];
 
@@ -116,6 +121,18 @@ function perStep(rk, f) {                  // f(prev, cur) between consecutive l
 const msPerStep = rk => perStep(rk, (a, b) => 1000 * (b.t - a.t) / (b.step - a.step));
 const commShare = rk => rk.steps.map(s => ({ x: s.step, y: s.t ? 100 * (s.row_s + s.col_s + s.drift_s) / s.t : 0 }));
 
+function ema(points, w = SMOOTH) {          // exponential moving average of {x, y}
+  let m = null;
+  return points.map(p => ({ x: p.x, y: (m = m === null ? p.y : w * m + (1 - w) * p.y) }));
+}
+function median3(points) {                  // drops single-sample spikes (e.g. an eval pause)
+  return points.map((p, i) => {
+    const w = points.slice(Math.max(0, i - 1), i + 2).map(q => q.y).sort((a, b) => a - b);
+    return { x: p.x, y: w[Math.floor(w.length / 2)] };
+  });
+}
+const fade = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, "0");
+
 function lossSpread(ranks) {               // max - min loss across ranks at the same step
   const by = {};
   for (const rk of ranks) for (const s of rk.steps) (by[s.step] ??= []).push(s.loss);
@@ -138,19 +155,28 @@ function line(canvas, datasets, xLabel, yLabel, opts = {}) {
     data: { datasets },
     options: {
       animation: false, parsing: false, normalized: true, maintainAspectRatio: false,
-      elements: { point: { radius: opts.points ?? 0 }, line: { borderWidth: 1.6, tension: 0.15 } },
-      scales: { x: { type: "linear", title: { display: true, text: xLabel } },
-                y: { type: opts.logY ? "logarithmic" : "linear", title: { display: true, text: yLabel } } },
-      plugins: { legend: { display: datasets.length <= 8, labels: { boxWidth: 10, usePointStyle: true } } } }
+      interaction: { mode: "nearest", axis: "x", intersect: false },
+      elements: { point: { radius: opts.points ?? 0, hoverRadius: 4 }, line: { borderWidth: 2, tension: 0.3, borderCapStyle: "round" } },
+      scales: {
+        x: { type: "linear", grid: { display: false }, border: { display: false },
+             title: { display: true, text: xLabel }, ticks: { maxTicksLimit: 6 } },
+        y: { type: opts.logY ? "logarithmic" : "linear", border: { display: false }, beginAtZero: !!opts.zero,
+             title: { display: true, text: yLabel }, ticks: { maxTicksLimit: 5, callback: opts.yFmt } },
+        ...(opts.y2 ? { y2: { position: "right", grid: { display: false }, border: { display: false },
+                              title: { display: true, text: opts.y2 }, ticks: { maxTicksLimit: 5 } } } : {}) },
+      plugins: { legend: { display: datasets.filter(d => !d.hideLegend).length <= 8, position: "bottom",
+                           labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", padding: 14,
+                                     filter: (item, data) => !data.datasets[item.datasetIndex].hideLegend } } } }
   }));
 }
 
 function stacked(canvas, labels, parts) {
   charts.push(new Chart(canvas, {
     type: "bar", data: { labels, datasets: parts },
-    options: { animation: false, maintainAspectRatio: false,
-      scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: "seconds" } } },
-      plugins: { legend: { labels: { boxWidth: 10 } } } }
+    options: { animation: false, maintainAspectRatio: false, datasets: { bar: { maxBarThickness: 46, borderSkipped: false } },
+      scales: { x: { stacked: true, grid: { display: false }, border: { display: false } },
+                y: { stacked: true, border: { display: false }, title: { display: true, text: "seconds" }, ticks: { maxTicksLimit: 5 } } },
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", padding: 14 } } } }
   }));
 }
 
@@ -189,22 +215,30 @@ function gridMap(parent) {
   parent.appendChild(d);
 }
 
-const lossPanel = (g, ranks) => line(card(g, "Training loss"),
-  perRank(ranks, rk => rk.steps.map(s => ({ x: s.step, y: s.loss }))), "step", "loss", { logY: true });
+function lossPanel(g, ranks) {
+  const raw = rk => rk.steps.map(s => ({ x: s.step, y: s.loss }));
+  line(card(g, "Training loss"), ranks.flatMap(rk => [
+    { label: rankLabel(rk) + " raw", data: raw(rk), borderColor: fade(color(rk), .18), borderWidth: 1, hideLegend: true },
+    { label: rankLabel(rk), data: ema(raw(rk)), borderColor: color(rk), backgroundColor: color(rk) }]),
+    "step", "loss (smoothed)", { logY: true });
+}
 
 function evalPanel(g) {
   const ev = rank0().evals;
-  line(card(g, "Eval accuracy and loss"), [
-    { label: "accuracy", data: ev.map(e => ({ x: e.t, y: e.acc })), borderColor: "#9ece6a", yAxisID: "y", pointRadius: 3 },
-    { label: "loss", data: ev.map(e => ({ x: e.t, y: e.loss })), borderColor: "#f7768e", yAxisID: "y", pointRadius: 3, borderDash: [5, 4] },
-  ], "training time (s)", "value", { points: 3 });
+  const g2 = card(g, "Eval accuracy and loss");
+  const ctx = g2.getContext("2d"), grad = ctx.createLinearGradient(0, 0, 0, 240);
+  grad.addColorStop(0, fade("#9ece6a", .35)); grad.addColorStop(1, fade("#9ece6a", 0));
+  line(g2, [
+    { label: "accuracy", data: ev.map(e => ({ x: e.t, y: 100 * e.acc })), borderColor: "#9ece6a", backgroundColor: grad, fill: true, yAxisID: "y", pointRadius: 2.5 },
+    { label: "loss", data: ev.map(e => ({ x: e.t, y: e.loss })), borderColor: "#f7768e", backgroundColor: "#f7768e", yAxisID: "y2", pointRadius: 2.5, borderDash: [5, 4] },
+  ], "training time (s)", "accuracy (%)", { y2: "loss", yFmt: v => v.toFixed(1) });
 }
 
 const stepTimePanel = (g, ranks) => line(card(g, "Time per step (ms)"),
-  perRank(ranks, msPerStep), "step", "ms / step");
+  perRank(ranks, rk => ema(median3(msPerStep(rk)), 0.7)), "step", "ms / step", { zero: true });
 
 const commSharePanel = (g, ranks) => line(card(g, "Communication share (%)"),
-  perRank(ranks, commShare), "step", "%");
+  perRank(ranks, commShare), "step", "%", { zero: true });
 
 function commTotalsPanel(g, ranks) {
   const r = ranks[0];
@@ -220,19 +254,21 @@ const roundsPanel = (g, ranks) => line(card(g, "Averaging rounds"),
 function tauPanel(g, ranks) {
   const r = ranks[0], a = r.avgs || [];
   line(card(g, "Steps between rounds (τ)"),
-    [{ label: "τ actually used", data: a.slice(1).map((x, i) => ({ x: x.step, y: x.step - a[i].step })), borderColor: "#bb9af7", stepped: true }],
-    "step", "steps");
+    [{ label: "τ actually used", data: a.slice(1).map((x, i) => ({ x: x.step, y: x.step - a[i].step })),
+       borderColor: "#bb9af7", backgroundColor: fade("#bb9af7", .15), fill: true, stepped: true, tension: 0 }],
+    "step", "steps", { zero: true });
 }
 
 function bytesPanel(g, ranks) {
   const r = ranks[0]; let sum = 0;
   line(card(g, "Averaging traffic"),
-    [{ label: "MB", data: (r.avgs || []).map(a => ({ x: a.step, y: (sum += a.bytes) / 1e6 })), borderColor: "#7dcfff", fill: false }],
-    "step", "MB");
+    [{ label: "MB", data: (r.avgs || []).map(a => ({ x: a.step, y: (sum += a.bytes) / 1e6 })), borderColor: "#7dcfff", backgroundColor: fade("#7dcfff", .12), fill: true }],
+    "step", "MB", { zero: true });
 }
 
 const spreadPanel = (g, ranks) => line(card(g, "Loss spread across ranks"),
-  [{ label: "loss spread", data: lossSpread(ranks), borderColor: "#ff9e64" }], "step", "loss");
+  [{ label: "loss spread", data: ema(lossSpread(ranks), 0.6), borderColor: "#ff9e64", backgroundColor: fade("#ff9e64", .12), fill: true }],
+  "step", "max − min loss", { zero: true });
 
 function breakdownPanel(g, ranks) {
   const s = rk => last(rk.steps, { t: 0, row_s: 0, col_s: 0, drift_s: 0 });
