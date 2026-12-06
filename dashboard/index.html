@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SaltSGD live</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 16px; background: #fafafa; color: #222; }
+  header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  select { font: inherit; padding: 4px; }
+  .tabs { margin: 12px 0; display: flex; gap: 4px; flex-wrap: wrap; }
+  .tabs button { font: inherit; padding: 6px 12px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 4px; }
+  .tabs button.on { background: #2a6fdb; color: #fff; border-color: #2a6fdb; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; }
+  .card { background: #fff; border: 1px solid #e3e3e3; border-radius: 6px; padding: 10px; }
+  .card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+  .stats { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
+  .stat b { display: block; font-size: 20px; }
+  .muted { color: #777; }
+</style>
+</head>
+<body>
+<header>
+  <strong>SaltSGD live dashboard</strong>
+  <label>Run <select id="run"></select></label>
+  <span class="muted" id="info"></span>
+</header>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+
+<script>
+// ---------------------------------------------------------------- settings
+const REFRESH_MS = 3000;
+const COLORS = ["#2a6fdb", "#e8743b", "#19a979", "#d6476b", "#945ecf", "#13a4b4", "#c9a400", "#6c757d",
+                "#1f4e9c", "#b3541e", "#0f7a57", "#a3304f", "#6a3fa0", "#0d7884", "#8f7500", "#495057"];
+
+let run = null, tab = "overview", charts = [];
+
+// ---------------------------------------------------------------- data
+async function getJSON(url) { const r = await fetch(url); return r.json(); }
+
+function nodesOf(run) {   // node name -> list of rank objects
+  const nodes = {};
+  for (const rk of run.ranks) (nodes[rk.meta.node] ??= []).push(rk);
+  return nodes;
+}
+
+function stepTimes(rk) {  // ms per step between consecutive live lines
+  const out = [];
+  for (let i = 1; i < rk.steps.length; i++) {
+    const a = rk.steps[i - 1], b = rk.steps[i];
+    out.push({ x: b.step, y: 1000 * (b.t - a.t) / (b.step - a.step) });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- charts
+function card(title, parent) {
+  const d = document.createElement("div"); d.className = "card";
+  d.innerHTML = `<h3>${title}</h3><canvas></canvas>`;
+  parent.appendChild(d);
+  return d.querySelector("canvas");
+}
+
+function lineChart(canvas, datasets, xLabel, yLabel, logY = false) {
+  charts.push(new Chart(canvas, {
+    type: "line",
+    data: { datasets },
+    options: { animation: false, parsing: false, normalized: true,
+      elements: { point: { radius: 0 }, line: { borderWidth: 1.5 } },
+      scales: { x: { type: "linear", title: { display: true, text: xLabel } },
+                y: { type: logY ? "logarithmic" : "linear", title: { display: true, text: yLabel } } },
+      plugins: { legend: { labels: { boxWidth: 12 } } } }
+  }));
+}
+
+function barChart(canvas, labels, datasets, yLabel) {
+  charts.push(new Chart(canvas, {
+    type: "bar", data: { labels, datasets },
+    options: { animation: false, scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: yLabel } } } }
+  }));
+}
+
+function rankLabel(rk) { return `rank ${rk.meta.rank} (r${rk.meta.r},c${rk.meta.c})`; }
+function series(ranks, f) {
+  return ranks.map(rk => ({ label: rankLabel(rk), data: f(rk), borderColor: COLORS[rk.meta.rank % COLORS.length],
+                            backgroundColor: COLORS[rk.meta.rank % COLORS.length] }));
+}
+
+function breakdown(ranks, parent) {
+  const last = rk => rk.steps.at(-1) || { t: 0, row_s: 0, col_s: 0, drift_s: 0 };
+  const labels = ranks.map(rk => `rank ${rk.meta.rank}`);
+  barChart(card("Where the time goes (s, so far)", parent), labels, [
+    { label: "compute", data: ranks.map(rk => { const s = last(rk); return s.t - s.row_s - s.col_s - s.drift_s; }), backgroundColor: "#9bb7e6" },
+    { label: "row comm (feature team)", data: ranks.map(rk => last(rk).row_s), backgroundColor: "#e8743b" },
+    { label: "col comm (sample team)", data: ranks.map(rk => last(rk).col_s + last(rk).drift_s), backgroundColor: "#19a979" },
+  ], "seconds");
+}
+
+function commCharts(ranks, parent) {   // when the sample team talks, how long it takes, how far apart
+  charts.push(new Chart(card("Averaging rounds: when and how long (ms)", parent), {
+    type: "scatter",
+    data: { datasets: series(ranks, rk => (rk.avgs || []).map(a => ({ x: a.step, y: 1000 * a.sec }))) },
+    options: { animation: false, scales: { x: { title: { display: true, text: "step" } },
+                                           y: { title: { display: true, text: "ms per round" } } } }
+  }));
+  const r = ranks[0], gaps = (r.avgs || []).slice(1).map((a, i) => ({ x: a.step, y: a.step - r.avgs[i].step }));
+  lineChart(card(`Steps between averaging rounds (rank ${r.meta.rank})`, parent),
+    [{ label: "steps since last round", data: gaps, borderColor: "#19a979", stepped: true }], "step", "steps (tau)");
+}
+
+function statsRow(ranks, parent) {
+  const r0 = ranks[0], last = r0.steps.at(-1) || {}, ev = (run.ranks.find(r => r.meta.rank === 0)?.evals || []).at(-1);
+  const d = document.createElement("div"); d.className = "stats";
+  d.innerHTML = `<div class="stat"><b>${last.step ?? "-"}</b>steps</div>
+    <div class="stat"><b>${(last.t ?? 0).toFixed(1)} s</b>training time</div>
+    <div class="stat"><b>${ev ? (100 * ev.acc).toFixed(2) + "%" : "-"}</b>last eval acc</div>
+    <div class="stat"><b>${last.rounds ?? 0}</b>averaging rounds</div>
+    <div class="stat"><b>${((r0.avgs || []).reduce((s, a) => s + a.bytes, 0) / 1e6).toFixed(1)} MB</b>sent in averaging (rank ${r0.meta.rank})</div>`;
+  parent.appendChild(d);
+}
+
+// ---------------------------------------------------------------- views
+function overview(parent) {
+  const g = document.createElement("div"); g.className = "grid"; parent.appendChild(g);
+  const r0 = run.ranks.find(r => r.meta.rank === 0);
+  lineChart(card("Training loss (every rank)", g), series(run.ranks, rk => rk.steps.map(s => ({ x: s.step, y: s.loss }))), "step", "loss", true);
+  if (r0) lineChart(card("Eval accuracy (averaged model)", g),
+    [{ label: "eval acc", data: r0.evals.map(e => ({ x: e.t, y: e.acc })), borderColor: "#2a6fdb", pointRadius: 3 }], "training time (s)", "accuracy");
+  lineChart(card("Time per step (ms)", g), series(run.ranks, stepTimes), "step", "ms / step");
+  breakdown(run.ranks, g);
+  commCharts(run.ranks, g);
+  statsRow(run.ranks, parent);
+}
+
+function nodeView(node, parent) {
+  const ranks = nodesOf(run)[node] || [];
+  const g = document.createElement("div"); g.className = "grid"; parent.appendChild(g);
+  lineChart(card(`Training loss on ${node}`, g), series(ranks, rk => rk.steps.map(s => ({ x: s.step, y: s.loss }))), "step", "loss", true);
+  lineChart(card("Time per step (ms)", g), series(ranks, stepTimes), "step", "ms / step");
+  lineChart(card("Communication time so far (s)", g), ranks.flatMap(rk => [
+    { label: `rank ${rk.meta.rank} row`, data: rk.steps.map(s => ({ x: s.step, y: s.row_s })), borderColor: "#e8743b", borderDash: rk.meta.c ? [4, 3] : [] },
+    { label: `rank ${rk.meta.rank} col`, data: rk.steps.map(s => ({ x: s.step, y: s.col_s + s.drift_s })), borderColor: "#19a979", borderDash: rk.meta.c ? [4, 3] : [] }]),
+    "step", "seconds");
+  breakdown(ranks, g);
+  commCharts(ranks, g);
+  statsRow(ranks, parent);
+}
+
+// ---------------------------------------------------------------- page
+function renderTabs() {
+  const names = ["overview", ...Object.keys(nodesOf(run))];
+  const t = document.getElementById("tabs"); t.innerHTML = "";
+  for (const n of names) {
+    const b = document.createElement("button");
+    b.textContent = n === "overview" ? "All nodes" : n; b.className = n === tab ? "on" : "";
+    b.onclick = () => { tab = n; render(); };
+    t.appendChild(b);
+  }
+}
+
+function render() {
+  charts.forEach(c => c.destroy()); charts = [];
+  const v = document.getElementById("view"); v.innerHTML = "";
+  if (!run || !run.ranks.length) { v.textContent = "No live data yet (start salt.py with --live-dir results/live)."; return; }
+  const m = run.ranks[0].meta;
+  document.getElementById("info").textContent = `${m.mode}  grid ${m.R}x${m.C}  P=${m.P}  data ${m.data}  nodes ${Object.keys(nodesOf(run)).length}`;
+  if (tab !== "overview" && !nodesOf(run)[tab]) tab = "overview";
+  renderTabs();
+  tab === "overview" ? overview(v) : nodeView(tab, v);
+}
+
+async function refresh() {
+  const sel = document.getElementById("run");
+  const runs = await getJSON("/api/runs");
+  const keep = sel.value;
+  sel.innerHTML = runs.map(r => `<option>${r}</option>`).join("");
+  sel.value = runs.includes(keep) ? keep : (runs[0] || "");
+  if (sel.value) run = await getJSON("/api/run/" + encodeURIComponent(sel.value));
+  render();
+}
+
+document.getElementById("run").onchange = refresh;
+refresh();
+setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>

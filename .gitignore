@@ -1,0 +1,21 @@
+# environment and caches
+.venv/
+__pycache__/
+*.pyc
+# data (lives in S3), results and generated outputs
+data/
+results/
+figures/
+tables/
+report/
+# personal / local-only material
+explainer/
+_archive/
+HANDOFF-FINAL.md
+aws/state/
+# secrets and big files: never in a public repo
+*.pem
+*.key
+*.tar.zst
+*.npz
+.env
