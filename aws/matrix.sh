@@ -41,7 +41,7 @@ salt_job() {
   add_job "$name" "$P" "$ppn" "$thr" "$MAX_TIME" \
     "salt.py --data $data --mode $mode --grid $R,$C $(data_flags "$data") --threads $thr $STOP_FLAG \
 --max-time $MAX_TIME --host-type $HOST_TYPE --price-per-node-hour $PRICE \
---live-dir results/live --run-name ${MATRIX:-run}_$name $*"
+--live-dir results/live --run-name $name $*"
 }
 
 # One job per method, on NODES x PPN ranks. Names: <prefix>_<method>
@@ -84,7 +84,7 @@ matrix_A0() {
 # A1  serial references + final targets (15 min each). Run url and higgs on two node groups:
 #     ./run_aws.sh A1 state/hosts_a --only url      and      ./run_aws.sh A1 state/hosts_b --only higgs
 matrix_A1() {
-  local MAX_TIME=900 STOP_FLAG=""
+  local MAX_TIME=${A1_TIME:-300} STOP_FLAG=""          # laptop L1 plateaued well inside 300 s
   salt_job A1_serial_url_k16 1 1 1 url_k16 serial 1 1
   salt_job A1_serial_higgs   1 1 1 higgs   serial 1 1
 }

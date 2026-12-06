@@ -66,7 +66,7 @@ DATA_PUSH_DEFAULT="a9a_np url_k16"          # pushed by `setup_node.sh data`; ad
 CODE_EXCLUDES=(.venv/ data/ _archive/ results/ report/ figures/ explainer/ aws/state/ __pycache__/ '*.pyc' '*.docx' '.git/')
 
 # ---- trainer defaults used by the matrices (override: LR_URL=0.2 ./run_aws.sh ...)
-LR_URL="${LR_URL:-0.1}"
+LR_URL="${LR_URL:-0.5}"                     # best of 0.05/0.1/0.2/0.5 in laptop L1
 LR_HIGGS="${LR_HIGGS:-0.1}"
 MAX_TIME="${MAX_TIME:-300}"                 # per-run cap in seconds (A1 uses 900)
 
