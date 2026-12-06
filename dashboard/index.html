@@ -48,6 +48,7 @@
   nav.rail button.on { background: var(--accent); color: #0f1218; }
 
   /* ---- cards ---- */
+  .card.deep { margin-bottom: 14px; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
   .kpi .v { font: 400 26px Georgia, serif; }
@@ -62,6 +63,16 @@
   .map { display: grid; gap: 6px; margin-top: 8px; }
   .cell { border-radius: 10px; padding: 8px; border: 1px solid var(--line); font-size: 12px; line-height: 1.35; }
   .cell b { font-weight: 600; }
+  .cluster { display: flex; gap: 12px; flex-wrap: wrap; align-items: stretch; }
+  .machine { background: var(--card-deep); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; min-width: 120px; }
+  .machine.on { border-color: var(--accent); }
+  .machine .name { font-size: 12px; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #555; }
+  .dot.live { background: #2ca02c; box-shadow: 0 0 6px #2ca02c; }
+  .procs { display: flex; gap: 6px; }
+  .proc { width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; color: #fff; }
+  .chip { align-self: center; font-size: 12px; color: var(--muted); cursor: pointer; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; }
+  .chip.on { color: var(--text); border-color: var(--accent); }
   .empty { color: var(--muted); padding: 40px 0; text-align: center; }
 </style>
 </head>
@@ -82,7 +93,6 @@
   </header>
   <div id="view"></div>
 </main>
-<nav class="rail" id="rail"></nav>
 
 <script>
 // ============================================================ settings
@@ -210,17 +220,20 @@ function kpis(parent, ranks) {
   parent.appendChild(d);
 }
 
-function gridMap(parent) {
-  const m = run.ranks[0].meta, nodes = Object.keys(nodesOf());
+let prevSteps = {};                         // rank -> step count at the previous refresh (for the live dot)
+function clusterPanel(parent) {
+  const nodes = nodesOf(), names = Object.keys(nodes);
   const d = document.createElement("div"); d.className = "card deep";
-  const cells = [...run.ranks].sort((a, b) => a.meta.rank - b.meta.rank).map(rk => {
-    const n = nodes.indexOf(rk.meta.node), c = COLORS[n % COLORS.length];
-    return `<div class="cell" style="border-color:${c}55;background:${c}18">
-      <b>process ${rk.meta.rank}</b> · machine ${n}<br>rows part ${rk.meta.r + 1} of ${m.R}<br>features part ${rk.meta.c + 1} of ${m.C}</div>`;
+  const boxes = names.map((n, i) => {
+    const ranks = nodes[n].sort((a, b) => a.meta.rank - b.meta.rank);
+    const live = ranks.some(rk => rk.steps.length > (prevSteps[rk.meta.rank] ?? 0));
+    const procs = ranks.map(rk => `<div class="proc" style="background:${color(rk)}" title="process ${rk.meta.rank}: rows part ${rk.meta.r + 1}/${rk.meta.R}, features part ${rk.meta.c + 1}/${rk.meta.C}">P${rk.meta.rank}</div>`).join("");
+    return `<div class="machine ${view === n ? "on" : ""}" data-node="${n}">
+      <div class="name"><span class="dot ${live ? "live" : ""}"></span>Machine ${i}</div><div class="procs">${procs}</div></div>`;
   }).join("");
-  d.innerHTML = `<h3>Who does what</h3>
-    <div class="map" style="grid-template-columns:repeat(${m.C},1fr)">${cells}</div>
-`;
+  d.innerHTML = `<h3>Machines</h3><div class="cluster"><span class="chip ${view === "all" ? "on" : ""}" data-node="all">All</span>${boxes}</div>`;
+  d.querySelectorAll("[data-node]").forEach(el => el.onclick = () => { view = el.dataset.node; lastKey = ""; render(); });
+  for (const rk of run.ranks) prevSteps[rk.meta.rank] = rk.steps.length;
   parent.appendChild(d);
 }
 
@@ -290,30 +303,21 @@ function breakdownPanel(g, ranks) {
 
 // ============================================================ views
 function renderAll(v) {
+  clusterPanel(v);
   kpis(v, run.ranks);
   const g = document.createElement("div"); g.className = "grid"; v.appendChild(g);
-  gridMap(g); evalPanel(g); lossPanel(g, run.ranks); breakdownPanel(g, run.ranks);
+  evalPanel(g); lossPanel(g, run.ranks); breakdownPanel(g, run.ranks);
   stepTimePanel(g, run.ranks); tauPanel(g, run.ranks);
 }
 
 function renderNode(v, node) {
   const ranks = nodesOf()[node] || [];
+  clusterPanel(v);
   kpis(v, ranks);
   const g = document.createElement("div"); g.className = "grid"; v.appendChild(g);
   lossPanel(g, ranks); breakdownPanel(g, ranks); stepTimePanel(g, ranks);
 }
 
-function renderRail() {
-  const nodes = Object.keys(nodesOf());
-  const rail = document.getElementById("rail");
-  rail.innerHTML = "";
-  [["all", "All", "all machines"], ...nodes.map((n, i) => [n, `M${i}`, `machine ${i}`])].forEach(([key, text, title]) => {
-    const b = document.createElement("button");
-    b.textContent = text; b.title = title; b.className = key === view ? "on" : "";
-    b.onclick = () => { view = key; lastKey = ""; render(); };
-    rail.appendChild(b);
-  });
-}
 
 function render() {
   charts.forEach(c => c.destroy()); charts = [];
@@ -323,7 +327,6 @@ function render() {
   document.getElementById("info").textContent =
     `${methodOf(run.name)} — ${m.P} process${m.P > 1 ? "es" : ""} on ${nodes.length} machine${nodes.length > 1 ? "s" : ""}`;
   if (view !== "all" && !nodesOf()[view]) view = "all";
-  renderRail();
   view === "all" ? renderAll(v) : renderNode(v, view);
 }
 
