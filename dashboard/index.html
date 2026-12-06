@@ -73,6 +73,9 @@
   .proc { width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; color: #fff; }
   .chip { align-self: center; font-size: 12px; color: var(--muted); cursor: pointer; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; }
   .chip.on { color: var(--text); border-color: var(--accent); }
+  .gridmap { margin-top: 14px; display: inline-grid; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
+  .gridmap .proc { width: 46px; height: 46px; font-size: 12px; }
+  .gridmap .hd { text-align: center; }
   .empty { color: var(--muted); padding: 40px 0; text-align: center; }
 </style>
 </head>
@@ -224,6 +227,19 @@ function kpis(parent, ranks) {
 }
 
 let prevSteps = {};                         // rank -> step count at the previous refresh (for the live dot)
+function gridMap() {        // the R x C process grid: row = sample team (which rows), column = feature block
+  const m = run.ranks[0].meta, R = m.R, C = m.C, at = {};
+  for (const rk of run.ranks) at[`${rk.meta.r},${rk.meta.c}`] = rk;
+  let h = `<div></div>`;
+  for (let c = 0; c < C; c++) h += `<div class="hd">features ${c + 1}/${C}</div>`;
+  for (let r = 0; r < R; r++) {
+    h += `<div>rows ${r + 1}/${R}</div>`;
+    for (let c = 0; c < C; c++) { const rk = at[`${r},${c}`];
+      h += rk ? `<div class="proc" style="background:${color(rk)}">P${rk.meta.rank}</div>` : `<div></div>`; }
+  }
+  return `<h3 style="margin-top:14px">Grid ${R} × ${C}</h3><div class="gridmap" style="grid-template-columns:auto repeat(${C}, 46px)">${h}</div>`;
+}
+
 function clusterPanel(parent) {
   const nodes = nodesOf(), names = Object.keys(nodes);
   const d = document.createElement("div"); d.className = "card deep";
@@ -234,7 +250,7 @@ function clusterPanel(parent) {
     return `<div class="machine ${view === n ? "on" : ""}" data-node="${n}">
       <div class="name"><span class="dot ${live ? "live" : ""}"></span>Machine ${i}</div><div class="procs">${procs}</div></div>`;
   }).join("");
-  d.innerHTML = `<h3>Machines</h3><div class="cluster"><span class="chip ${view === "all" ? "on" : ""}" data-node="all">All</span>${boxes}</div>`;
+  d.innerHTML = `<h3>Machines</h3><div class="cluster"><span class="chip ${view === "all" ? "on" : ""}" data-node="all">All</span>${boxes}</div>${gridMap()}`;
   d.querySelectorAll("[data-node]").forEach(el => el.onclick = () => { view = el.dataset.node; lastKey = ""; render(); });
   for (const rk of run.ranks) prevSteps[rk.meta.rank] = rk.steps.length;
   parent.appendChild(d);
