@@ -33,12 +33,7 @@
     font: inherit; color: var(--text); background: var(--card-deep); border: 1px solid var(--line);
     border-radius: 999px; padding: 6px 14px; outline: none;
   }
-  .badge007 {
-    position: fixed; top: 18px; right: 22px; z-index: 10; font: 600 13px "DM Sans", sans-serif; letter-spacing: 2px;
-    color: var(--text); background: var(--card-deep); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
-    opacity: .85;
-  }
-  .badge007 b { color: #e0af68; font-weight: 600; }
+  .badge007 { position: fixed; top: 18px; right: 24px; z-index: 10; width: 74px; color: var(--text); opacity: .9; }
 
   /* ---- right rail: one button per view ---- */
   nav.rail {
@@ -56,29 +51,31 @@
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
   .kpi .v { font: 400 26px Georgia, serif; }
-  .kpi .l { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .kpi .l { color: var(--text); opacity: .75; font-size: 12px; margin-top: 2px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 14px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 10px; }
-  .card.alt { background: var(--card-2); }
   .card.deep { background: var(--card-deep); }
-  .card h3 { margin: 0 0 2px; font-weight: 500; font-size: 14px; }
-  .card p.hint { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+  .card h3 { margin: 0 0 10px; font-weight: 500; font-size: 14px; color: var(--text); }
   .card .plot { position: relative; height: 240px; }
 
   /* ---- grid map (who holds which rows x features) ---- */
   .map { display: grid; gap: 6px; margin-top: 8px; }
   .cell { border-radius: 10px; padding: 8px; border: 1px solid var(--line); font-size: 12px; line-height: 1.35; }
   .cell b { font-weight: 600; }
-  .axis { color: var(--muted); font-size: 11px; margin-top: 6px; }
   .empty { color: var(--muted); padding: 40px 0; text-align: center; }
 </style>
 </head>
 <body>
-<div class="badge007">0<b>0</b>7</div>
+<svg class="badge007" viewBox="0 0 132 48" aria-label="007">
+  <circle cx="16" cy="24" r="12" fill="none" stroke="currentColor" stroke-width="5"/>
+  <circle cx="46" cy="24" r="12" fill="none" stroke="currentColor" stroke-width="5"/>
+  <path d="M64 10 H126 V17 H82 L70 42 H61 L72 17 H64 Z" fill="currentColor"/>
+  <path d="M84 17 q0 9 8 9 q6 0 6 -9" fill="none" stroke="currentColor" stroke-width="3"/>
+  <rect x="122" y="6" width="3" height="4" fill="currentColor"/>
+</svg>
 <main>
   <header>
     <h1><span class="owner">SaltyPal's</span> SaltSGD<span class="dot">.</span></h1>
-    <span class="sub">live 2D parallel SGD</span>
     <select id="run" title="run"></select>
     <span class="sub" id="info"></span>
   </header>
@@ -127,10 +124,10 @@ function lossSpread(ranks) {               // max - min loss across ranks at the
 }
 
 // ============================================================ chart builders
-function card(parent, title, hint = "", cls = "") {
+function card(parent, title) {
   const d = document.createElement("div");
-  d.className = "card " + cls;
-  d.innerHTML = `<h3>${title}</h3>${hint ? `<p class="hint">${hint}</p>` : ""}<div class="plot"><canvas></canvas></div>`;
+  d.className = "card";
+  d.innerHTML = `<h3>${title}</h3><div class="plot"><canvas></canvas></div>`;
   parent.appendChild(d);
   return d.querySelector("canvas");
 }
@@ -168,10 +165,10 @@ function kpis(parent, ranks) {
   const sps = s.t ? (s.step * r.meta.batch * run.ranks[0].meta.R / s.t) : 0;
   const items = [
     [s.step, "steps"], [`${s.t.toFixed(1)} s`, "training time"],
-    [ev ? (100 * ev.acc).toFixed(2) + "%" : "–", "last eval accuracy"], [best ? (100 * best).toFixed(2) + "%" : "–", "best eval accuracy"],
-    [s.rounds, "averaging rounds"], [`${mb.toFixed(1)} MB`, "sent in averaging (per rank)"],
-    [s.t ? (100 * (s.row_s + s.col_s + s.drift_s) / s.t).toFixed(0) + "%" : "–", "time spent communicating"],
-    [Math.round(sps).toLocaleString(), "samples / s (all sample teams)"],
+    [ev ? (100 * ev.acc).toFixed(2) + "%" : "–", "eval accuracy"], [best ? (100 * best).toFixed(2) + "%" : "–", "best accuracy"],
+    [s.rounds, "averaging rounds"], [`${mb.toFixed(1)} MB`, "averaged per rank"],
+    [s.t ? (100 * (s.row_s + s.col_s + s.drift_s) / s.t).toFixed(0) + "%" : "–", "communication"],
+    [Math.round(sps).toLocaleString(), "samples / s"],
   ];
   const d = document.createElement("div"); d.className = "kpis";
   d.innerHTML = items.map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
@@ -186,61 +183,60 @@ function gridMap(parent) {
     return `<div class="cell" style="border-color:${c}55;background:${c}18">
       <b>rank ${rk.meta.rank}</b><br>node ${n} · ${rk.meta.node}<br>rows ${rk.meta.r + 1}/${m.R} · features ${rk.meta.c + 1}/${m.C}</div>`;
   }).join("");
-  d.innerHTML = `<h3>The ${m.R} × ${m.C} grid</h3>
-    <p class="hint">each row = a sample team member's shard of rows; each column = a feature block. Colour = node.</p>
+  d.innerHTML = `<h3>Grid ${m.R} × ${m.C}</h3>
     <div class="map" style="grid-template-columns:repeat(${m.C},1fr)">${cells}</div>
-    <div class="axis">→ feature team (talks every step, inside a node) &nbsp;&nbsp; ↓ sample team (averages every τ steps, across nodes)</div>`;
+`;
   parent.appendChild(d);
 }
 
-const lossPanel = (g, ranks) => line(card(g, "Training loss", "every rank, log scale"),
+const lossPanel = (g, ranks) => line(card(g, "Training loss"),
   perRank(ranks, rk => rk.steps.map(s => ({ x: s.step, y: s.loss }))), "step", "loss", { logY: true });
 
 function evalPanel(g) {
   const ev = rank0().evals;
-  line(card(g, "Eval accuracy and loss", "averaged model on the eval subset, vs training time", "alt"), [
+  line(card(g, "Eval accuracy and loss"), [
     { label: "accuracy", data: ev.map(e => ({ x: e.t, y: e.acc })), borderColor: "#9ece6a", yAxisID: "y", pointRadius: 3 },
     { label: "loss", data: ev.map(e => ({ x: e.t, y: e.loss })), borderColor: "#f7768e", yAxisID: "y", pointRadius: 3, borderDash: [5, 4] },
   ], "training time (s)", "value", { points: 3 });
 }
 
-const stepTimePanel = (g, ranks) => line(card(g, "Time per step", "ms, between live samples"),
+const stepTimePanel = (g, ranks) => line(card(g, "Time per step (ms)"),
   perRank(ranks, msPerStep), "step", "ms / step");
 
-const commSharePanel = (g, ranks) => line(card(g, "Share of time communicating", "(row + column + drift) / training time"),
+const commSharePanel = (g, ranks) => line(card(g, "Communication share (%)"),
   perRank(ranks, commShare), "step", "%");
 
 function commTotalsPanel(g, ranks) {
   const r = ranks[0];
-  line(card(g, "Communication time so far", `rank ${r.meta.rank}: feature team (every step) vs sample team (every τ)`, "alt"), [
+  line(card(g, "Communication time"), [
     { label: "row · feature team", data: r.steps.map(s => ({ x: s.step, y: s.row_s })), borderColor: PART.row },
     { label: "column · sample team", data: r.steps.map(s => ({ x: s.step, y: s.col_s + s.drift_s })), borderColor: PART.col },
   ], "step", "seconds");
 }
 
-const roundsPanel = (g, ranks) => line(card(g, "Averaging rounds", "when each sample-team round happened and how long it took"),
+const roundsPanel = (g, ranks) => line(card(g, "Averaging rounds"),
   perRank(ranks, rk => (rk.avgs || []).map(a => ({ x: a.step, y: 1000 * a.sec }))), "step", "ms per round", { scatter: true, points: 3 });
 
 function tauPanel(g, ranks) {
   const r = ranks[0], a = r.avgs || [];
-  line(card(g, "Steps between rounds (τ)", "fixed τ is flat; drift-triggered averaging changes it on its own", "alt"),
+  line(card(g, "Steps between rounds (τ)"),
     [{ label: "τ actually used", data: a.slice(1).map((x, i) => ({ x: x.step, y: x.step - a[i].step })), borderColor: "#bb9af7", stepped: true }],
     "step", "steps");
 }
 
 function bytesPanel(g, ranks) {
   const r = ranks[0]; let sum = 0;
-  line(card(g, "Bytes sent in averaging", `rank ${r.meta.rank}, cumulative`),
+  line(card(g, "Averaging traffic"),
     [{ label: "MB", data: (r.avgs || []).map(a => ({ x: a.step, y: (sum += a.bytes) / 1e6 })), borderColor: "#7dcfff", fill: false }],
     "step", "MB");
 }
 
-const spreadPanel = (g, ranks) => line(card(g, "Disagreement between ranks", "max − min training loss at the same step (drops after each average)", "alt"),
+const spreadPanel = (g, ranks) => line(card(g, "Loss spread across ranks"),
   [{ label: "loss spread", data: lossSpread(ranks), borderColor: "#ff9e64" }], "step", "loss");
 
 function breakdownPanel(g, ranks) {
   const s = rk => last(rk.steps, { t: 0, row_s: 0, col_s: 0, drift_s: 0 });
-  stacked(card(g, "Where the time goes", "per rank, so far"), ranks.map(rk => `rank ${rk.meta.rank}`), [
+  stacked(card(g, "Time breakdown"), ranks.map(rk => `rank ${rk.meta.rank}`), [
     { label: "compute", data: ranks.map(rk => s(rk).t - s(rk).row_s - s(rk).col_s - s(rk).drift_s), backgroundColor: PART.compute, borderRadius: 4 },
     { label: "row comm", data: ranks.map(rk => s(rk).row_s), backgroundColor: PART.row, borderRadius: 4 },
     { label: "column comm", data: ranks.map(rk => s(rk).col_s + s(rk).drift_s), backgroundColor: PART.col, borderRadius: 4 },
