@@ -43,7 +43,7 @@ remote_command() {
   local port=$((29500 + i % 50))
   cat <<CMD
 cd $REMOTE_DIR && mkdir -p results/aws/logs $(dirname ${J_OUT[i]}) && \
-OMP_NUM_THREADS=${J_THREADS[i]} MKL_NUM_THREADS=${J_THREADS[i]} GLOO_SOCKET_IFNAME=ens5 \
+OMP_NUM_THREADS=${J_THREADS[i]} MKL_NUM_THREADS=${J_THREADS[i]} GLOO_SOCKET_IFNAME=\$(ip -o -4 route show to default | awk '{print \$5}') \\
 SALT_HOST_TYPE=$HOST_TYPE MASTER_ADDR=${NODE_PRIV[LAUNCHER]} MASTER_PORT=$port \
 timeout $((J_MAXT[i] + 600)) .venv/bin/mpirun -f hostfiles/$HOSTFILE_NAME $iface -n ${J_P[i]} -ppn ${J_PPN[i]} \
 .venv/bin/python ${J_CMD[i]} --out ${J_OUT[i]} > results/aws/logs/$name.log 2>&1
