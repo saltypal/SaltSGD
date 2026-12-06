@@ -116,7 +116,7 @@ const SMOOTH = 0.9;                        // EMA weight for noisy per-step seri
 let run = null, view = "all", charts = [];
 
 const METHOD = { serial: "Single process", ddp: "MPI data parallel", torchddp: "PyTorch DDP", local: "Local SGD",
-                 fsplit: "Feature split", "2d": "2D grid", "2d_drift": "2D grid + adaptive τ" };
+                 fsplit: "Feature split", "2d": "2D grid", "2d_drift": "2D grid + adaptive τ", "2d_drift_oldcheck": "2D grid + adaptive τ (old slow check)" };
 function methodOf(name) {                  // "A2_s0_2d_drift" -> "2D grid + adaptive τ"
   const key = Object.keys(METHOD).sort((a, b) => b.length - a.length).find(k => name.endsWith("_" + k) || name === k);
   return key ? METHOD[key] : name;
