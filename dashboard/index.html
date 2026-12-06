@@ -113,7 +113,7 @@ Object.assign(Chart.defaults.plugins.tooltip, {
   titleColor: "#111", bodyColor: "#222", cornerRadius: 2, boxPadding: 4, usePointStyle: true });
 const SMOOTH = 0.9;                        // EMA weight for noisy per-step series
 
-let run = null, view = "all", charts = [];
+let run = null, view = "all", charts = [], NODE_NAMES = {};   // hostname -> "saltsgd-node-3"
 
 const METHOD = { serial: "Single process", ddp: "MPI data parallel", torchddp: "PyTorch DDP", local: "Local SGD",
                  fsplit: "Feature split", "2d": "2D grid", "2d_drift": "2D grid + adaptive τ", "2d_drift_oldcheck": "2D grid + adaptive τ (old slow check)" };
@@ -242,14 +242,16 @@ function gridMap() {        // the R x C process grid: row = sample team (which 
 }
 
 function clusterPanel(parent) {
-  const nodes = nodesOf(), names = Object.keys(nodes);
+  const nodes = nodesOf(), order = Object.keys(NODE_NAMES);
+  const names = Object.keys(nodes).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)
+                                                  || Math.min(...nodes[a].map(r => r.meta.rank)) - Math.min(...nodes[b].map(r => r.meta.rank)));
   const d = document.createElement("div"); d.className = "card deep";
   const boxes = names.map((n, i) => {
     const ranks = nodes[n].sort((a, b) => a.meta.rank - b.meta.rank);
     const live = ranks.some(rk => rk.steps.length > (prevSteps[rk.meta.rank] ?? 0));
     const procs = ranks.map(rk => `<div class="proc" style="background:${color(rk)}" title="process ${rk.meta.rank}: rows part ${rk.meta.r + 1}/${rk.meta.R}, features part ${rk.meta.c + 1}/${rk.meta.C}">P${rk.meta.rank}</div>`).join("");
     return `<div class="machine ${view === n ? "on" : ""}" data-node="${n}">
-      <div class="name"><span class="dot ${live ? "live" : ""}"></span>Machine ${i}</div><div class="procs">${procs}</div></div>`;
+      <div class="name"><span class="dot ${live ? "live" : ""}"></span>${NODE_NAMES[n] || "Machine " + i}</div><div class="procs">${procs}</div></div>`;
   }).join("");
   d.innerHTML = `<h3>Machines</h3><div class="cluster"><span class="chip ${view === "all" ? "on" : ""}" data-node="all">All</span>${boxes}</div>${gridMap()}`;
   d.querySelectorAll("[data-node]").forEach(el => el.onclick = () => { view = el.dataset.node; lastKey = ""; render(); });
@@ -295,7 +297,7 @@ const roundsPanel = (g, ranks) => line(card(g, "Averaging rounds"),
 
 function tauPanel(g, ranks) {          // one dot per averaging round: when it happened and how many so far
   const a = ranks[0].avgs || [];
-  line(card(g, "Averaging rounds across machines"),
+  line(card(g, "Averaging rounds"),
     [{ label: "rounds so far", data: a.map((x, i) => ({ x: x.step, y: i + 1 })), borderColor: "#d62728", backgroundColor: "#d62728",
        stepped: true, fill: false, hideLegend: true }],
     "step", "rounds", { zero: true, points: 2.5 });
@@ -312,12 +314,22 @@ const spreadPanel = (g, ranks) => line(card(g, "Loss spread across ranks"),
   [{ label: "loss spread", data: ema(lossSpread(ranks), 0.6), borderColor: "#ff7f0e", fill: false }],
   "step", "max − min loss", { zero: true });
 
+function spansMachines(ranks, key) {      // does any team (ranks sharing `key`) sit on more than one machine?
+  const where = {};
+  for (const rk of ranks) (where[rk.meta[key]] ??= new Set()).add(rk.meta.node);
+  return Object.values(where).some(s => s.size > 1);
+}
+
 function breakdownPanel(g, ranks) {
   const s = rk => last(rk.steps, { t: 0, row_s: 0, col_s: 0, drift_s: 0 });
+  const NET = "#d62728", MEM = "#1f77b4";
+  const rowNet = spansMachines(run.ranks, "r"), colNet = spansMachines(run.ranks, "c");   // feature team = same r
+  const where = net => net ? "network" : "shared memory";
   stacked(card(g, "Time: computing vs talking"), ranks.map(rk => `process ${rk.meta.rank}`), [
     { label: "computing (maths)", data: ranks.map(rk => s(rk).t - s(rk).row_s - s(rk).col_s - s(rk).drift_s), backgroundColor: PART.compute, borderRadius: 0 },
-    { label: "talking inside machine (shared memory)", data: ranks.map(rk => s(rk).row_s), backgroundColor: PART.row, borderRadius: 0 },
-    { label: "talking across machines (network)", data: ranks.map(rk => s(rk).col_s + s(rk).drift_s), backgroundColor: PART.col, borderRadius: 0 },
+    { label: `feature team, every step (${where(rowNet)})`, data: ranks.map(rk => s(rk).row_s), backgroundColor: rowNet ? NET : MEM, borderRadius: 0 },
+    { label: `averaging (${where(colNet)})`, data: ranks.map(rk => s(rk).col_s + s(rk).drift_s),
+      backgroundColor: colNet ? (rowNet ? "#8c564b" : NET) : (rowNet ? MEM : "#17becf"), borderRadius: 0 },
   ]);
 }
 
@@ -353,6 +365,7 @@ function render() {
 async function refresh() {
   const sel = document.getElementById("run");
   const list = await getJSON("/api/runs"), runs = list.map(r => r[0]);
+  NODE_NAMES = await getJSON("/api/nodes").catch(() => ({}));
   const keep = sel.value;
   sel.innerHTML = list.map(r => `<option value="${r[0]}">${niceRunName(r)}</option>`).join("");
   // follow the newest run automatically, unless the viewer picked an older one from the list

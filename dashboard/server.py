@@ -5,6 +5,7 @@ Runs on the main node (node 0). Reads the per-rank live files that salt.py write
     /                  the page (dashboard/index.html)
     /api/runs          [name, processes, machines] per run, newest first
     /api/run/<name>    every rank's meta, step, eval and averaging-round lines
+    /api/nodes         hostname -> AWS node name, from <live-dir>/_nodes.json (written by aws/node_names.sh)
 
     python dashboard/server.py --live-dir results/live --port 8080
 Open http://<node-0-public-ip>:8080 (security group: TCP 8080 from your IP only),
@@ -83,6 +84,9 @@ def make_handler(live_dir):
                 self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/api/runs":
                 self.send(200, json.dumps(list_runs_with_shape(live_dir)), "application/json")
+            elif self.path == "/api/nodes":
+                f = Path(live_dir) / "_nodes.json"
+                self.send(200, f.read_bytes() if f.is_file() else b"{}", "application/json")
             elif self.path.startswith("/api/run/"):
                 run = read_run(live_dir, unquote(self.path[len("/api/run/"):]))
                 if run is None:

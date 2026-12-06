@@ -37,7 +37,7 @@ class LiveLog:
         if self.file is None or step % self.every:
             return
         s = stats.seconds
-        self._write({"type": "step", "step": step, "t": round(train_time, 4), "loss": float(loss),
+        self._write({"type": "step", "step": step, "t": round(train_time, 4), "loss": float(loss.detach() if hasattr(loss, "detach") else loss),
                      "row_s": round(s["row"], 4), "col_s": round(s["col"], 4),
                      "drift_s": round(s["drift"], 4), "rounds": rounds})
 
