@@ -7,7 +7,17 @@ data/
 results/
 figures/
 tables/
-report/
+report/*
+# the paper and the scripts that build it are public; drafts, decks and network details stay local
+!report/HPC - AID - Team 10 (IEEE).pdf
+!report/HPC - AID - Team 10 (IEEE).docx
+!report/figure_sources/
+!report/presentation/
+report/presentation/*
+!report/presentation/src/
+report/presentation/src/figs_aws.py
+report/presentation/src/report_content.py
+report/presentation/src/slides.py
 # personal / local-only material
 explainer/
 _archive/

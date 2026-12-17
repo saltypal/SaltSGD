@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="375" viewBox="0 0 800 375" font-family="Arial">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>
+<rect x="0" y="0" width="800" height="375" fill="#FFFFFF"/>
+<rect x="10" y="20" width="195" height="100" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="83.3" y="41.1" font-family="Liberation Sans, Arial" font-size="14.5" font-weight="bold">Laptop</text>
+<polyline points="20,50 195,50" fill="none" stroke="#000" stroke-width="1.2"/>
+<text x="42.1" y="74.8" font-family="Liberation Sans, Arial" font-size="12.0">prepares data (hashing),</text>
+<text x="45.8" y="89.2" font-family="Liberation Sans, Arial" font-size="12.0">runs the launch scripts,</text>
+<text x="74.8" y="103.6" font-family="Liberation Sans, Arial" font-size="12.0">replays runs</text>
+<rect x="10" y="140" width="195" height="100" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="83.3" y="161.1" font-family="Liberation Sans, Arial" font-size="14.5" font-weight="bold">GitHub</text>
+<polyline points="20,170 195,170" fill="none" stroke="#000" stroke-width="1.2"/>
+<text x="49.1" y="209.2" font-family="Liberation Sans, Arial" font-size="12.0">public code repository</text>
+<rect x="10" y="260" width="195" height="100" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="68.4" y="281.1" font-family="Liberation Sans, Arial" font-size="14.5" font-weight="bold">Amazon S3</text>
+<polyline points="20,290 195,290" fill="none" stroke="#000" stroke-width="1.2"/>
+<text x="57.5" y="322.0" font-family="Liberation Sans, Arial" font-size="12.0">prepared datasets,</text>
+<text x="63.8" y="336.4" font-family="Liberation Sans, Arial" font-size="12.0">sha256 checked</text>
+<rect x="262" y="10" width="528" height="355" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="276.0" y="33.1" font-family="Liberation Sans, Arial" font-size="14.5" font-weight="bold">AWS Sydney (one VPC, one subnet, one security group)</text>
+<rect x="282" y="52" width="200" height="190" rx="8" ry="8" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<text x="334.1" y="73.1" font-family="Liberation Sans, Arial" font-size="14.5" font-weight="bold">Node 0 (head)</text>
+<polyline points="292,84 472,84" fill="none" stroke="#000" stroke-width="1.2"/>
+<text x="345.6" y="114.8" font-family="Liberation Sans, Arial" font-size="12.0">starts mpirun,</text>
+<text x="317.9" y="129.2" font-family="Liberation Sans, Arial" font-size="12.0">runs the live dashboard,</text>
+<text x="342.6" y="143.6" font-family="Liberation Sans, Arial" font-size="12.0">collects results</text>
+<rect x="300" y="180" width="78" height="36" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="322.3" y="202.2" font-family="Liberation Sans, Arial" font-size="12.0">rank 0</text>
+<rect x="386" y="180" width="78" height="36" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="408.3" y="202.2" font-family="Liberation Sans, Arial" font-size="12.0">rank 1</text>
+<polyline points="205,70 282,77" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="224.7" y="62.7" font-family="Liberation Sans, Arial" font-size="12.0">SSH</text>
+<polyline points="205,190 282,162" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="224.0" y="165.2" font-family="Liberation Sans, Arial" font-size="12.0">code</text>
+<polyline points="205,310 282,227" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="225.3" y="257.7" font-family="Liberation Sans, Arial" font-size="12.0">data</text>
+<polyline points="282,122 205,95" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="219.3" y="125.2" font-family="Liberation Sans, Arial" font-size="12.0">results</text>
+<rect x="512" y="52" width="60" height="78" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="522.0" y="71.2" font-family="Liberation Sans, Arial" font-size="12.0" font-weight="bold">Node 1</text>
+<polyline points="518,80 566,80" fill="none" stroke="#000" stroke-width="1.2"/>
+<rect x="520" y="92" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="543" y="92" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="580" y="52" width="60" height="78" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="590.0" y="71.2" font-family="Liberation Sans, Arial" font-size="12.0" font-weight="bold">Node 2</text>
+<polyline points="586,80 634,80" fill="none" stroke="#000" stroke-width="1.2"/>
+<rect x="588" y="92" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="611" y="92" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="648" y="52" width="60" height="78" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="658.0" y="71.2" font-family="Liberation Sans, Arial" font-size="12.0" font-weight="bold">Node 3</text>
+<polyline points="654,80 702,80" fill="none" stroke="#000" stroke-width="1.2"/>
+<rect x="656" y="92" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="679" y="92" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="716" y="52" width="60" height="78" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="726.0" y="71.2" font-family="Liberation Sans, Arial" font-size="12.0" font-weight="bold">Node 4</text>
+<polyline points="722,80 770,80" fill="none" stroke="#000" stroke-width="1.2"/>
+<rect x="724" y="92" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="747" y="92" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="512" y="152" width="60" height="78" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="522.0" y="171.2" font-family="Liberation Sans, Arial" font-size="12.0" font-weight="bold">Node 5</text>
+<polyline points="518,180 566,180" fill="none" stroke="#000" stroke-width="1.2"/>
+<rect x="520" y="192" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="543" y="192" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="580" y="152" width="60" height="78" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="590.0" y="171.2" font-family="Liberation Sans, Arial" font-size="12.0" font-weight="bold">Node 6</text>
+<polyline points="586,180 634,180" fill="none" stroke="#000" stroke-width="1.2"/>
+<rect x="588" y="192" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="611" y="192" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="648" y="152" width="60" height="78" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="658.0" y="171.2" font-family="Liberation Sans, Arial" font-size="12.0" font-weight="bold">Node 7</text>
+<polyline points="654,180 702,180" fill="none" stroke="#000" stroke-width="1.2"/>
+<rect x="656" y="192" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<rect x="679" y="192" width="21" height="26" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<polyline points="382.0,242 382.0,310 746.0,310" fill="none" stroke="#000" stroke-width="2.2"/>
+<polyline points="746.0,130 746.0,310" fill="none" stroke="#000" stroke-width="2.2"/>
+<polyline points="542.0,230 542.0,310" fill="none" stroke="#000" stroke-width="2.2"/>
+<polyline points="610.0,230 610.0,310" fill="none" stroke="#000" stroke-width="2.2"/>
+<polyline points="678.0,230 678.0,310" fill="none" stroke="#000" stroke-width="2.2"/>
+<text x="498.3" y="334.2" font-family="Liberation Sans, Arial" font-size="12.0" font-weight="bold">MPI over the private network</text>
+<text x="483.8" y="354.2" font-family="Liberation Sans, Arial" font-size="12.0">8 × m7i-flex.large, 2 MPI ranks each</text>
+</svg>

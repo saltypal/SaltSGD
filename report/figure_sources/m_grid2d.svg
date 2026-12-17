@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="355" viewBox="0 0 800 355" font-family="Arial">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>
+<rect x="0" y="0" width="800" height="355" fill="#FFFFFF"/>
+<text x="117.0" y="26.7" font-family="Liberation Sans, Arial" font-size="13.5">features →</text>
+<rect x="62" y="40" width="88" height="60" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<text x="79.0" y="74.7" font-family="Liberation Sans, Arial" font-size="13.5">block 0,0</text>
+<rect x="150" y="40" width="88" height="60" rx="0" ry="0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="167.0" y="74.7" font-family="Liberation Sans, Arial" font-size="13.5">block 0,1</text>
+<rect x="62" y="100" width="88" height="60" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<text x="79.0" y="134.7" font-family="Liberation Sans, Arial" font-size="13.5">block 1,0</text>
+<rect x="150" y="100" width="88" height="60" rx="0" ry="0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="167.0" y="134.7" font-family="Liberation Sans, Arial" font-size="13.5">block 1,1</text>
+<rect x="62" y="160" width="88" height="60" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<text x="79.0" y="194.7" font-family="Liberation Sans, Arial" font-size="13.5">block 2,0</text>
+<rect x="150" y="160" width="88" height="60" rx="0" ry="0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="167.0" y="194.7" font-family="Liberation Sans, Arial" font-size="13.5">block 2,1</text>
+<rect x="62" y="220" width="88" height="60" rx="0" ry="0" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<text x="79.0" y="254.7" font-family="Liberation Sans, Arial" font-size="13.5">block 3,0</text>
+<rect x="150" y="220" width="88" height="60" rx="0" ry="0" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="167.0" y="254.7" font-family="Liberation Sans, Arial" font-size="13.5">block 3,1</text>
+<text x="6.7" y="157.0" font-family="Liberation Sans, Arial" font-size="12.0">samples</text>
+<text x="26.0" y="171.4" font-family="Liberation Sans, Arial" font-size="12.0">↓</text>
+<text x="71.8" y="304.7" font-family="Liberation Sans, Arial" font-size="13.5">Data cut into R × C blocks</text>
+<polyline points="250,160 282,160" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="290" y="40" width="310" height="50" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="302.0" y="69.7" font-family="Liberation Sans, Arial" font-size="13.5" font-weight="bold">Machine 0</text>
+<rect x="378" y="48" width="80" height="34" rx="8" ry="8" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<text x="387.0" y="69.2" font-family="Liberation Sans, Arial" font-size="12.0">process 0,0</text>
+<rect x="508" y="48" width="80" height="34" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="517.0" y="69.2" font-family="Liberation Sans, Arial" font-size="12.0">process 0,1</text>
+<polyline points="459,65 507,65" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<polyline points="418,82 418,110" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 4"/>
+<polyline points="548,82 548,110" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="290" y="102" width="310" height="50" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="302.0" y="131.7" font-family="Liberation Sans, Arial" font-size="13.5" font-weight="bold">Machine 1</text>
+<rect x="378" y="110" width="80" height="34" rx="8" ry="8" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<text x="387.0" y="131.2" font-family="Liberation Sans, Arial" font-size="12.0">process 1,0</text>
+<rect x="508" y="110" width="80" height="34" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="517.0" y="131.2" font-family="Liberation Sans, Arial" font-size="12.0">process 1,1</text>
+<polyline points="459,127 507,127" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<polyline points="418,144 418,172" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 4"/>
+<polyline points="548,144 548,172" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="290" y="164" width="310" height="50" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="302.0" y="193.7" font-family="Liberation Sans, Arial" font-size="13.5" font-weight="bold">Machine 2</text>
+<rect x="378" y="172" width="80" height="34" rx="8" ry="8" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<text x="387.0" y="193.2" font-family="Liberation Sans, Arial" font-size="12.0">process 2,0</text>
+<rect x="508" y="172" width="80" height="34" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="517.0" y="193.2" font-family="Liberation Sans, Arial" font-size="12.0">process 2,1</text>
+<polyline points="459,189 507,189" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<polyline points="418,206 418,234" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 4"/>
+<polyline points="548,206 548,234" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="290" y="226" width="310" height="50" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="302.0" y="255.7" font-family="Liberation Sans, Arial" font-size="13.5" font-weight="bold">Machine 3</text>
+<rect x="378" y="234" width="80" height="34" rx="8" ry="8" fill="#E6E6E6" stroke="#000000" stroke-width="1.5"/>
+<text x="387.0" y="255.2" font-family="Liberation Sans, Arial" font-size="12.0">process 3,0</text>
+<rect x="508" y="234" width="80" height="34" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="517.0" y="255.2" font-family="Liberation Sans, Arial" font-size="12.0">process 3,1</text>
+<polyline points="459,251 507,251" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<text x="328.7" y="304.7" font-family="Liberation Sans, Arial" font-size="13.5">R = 4 machines, C = 2 processes each</text>
+<rect x="618" y="40" width="175" height="110" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="660.4" y="61.1" font-family="Liberation Sans, Arial" font-size="14.5" font-weight="bold">Feature team</text>
+<text x="680.2" y="81.2" font-family="Liberation Sans, Arial" font-size="12.0">(grid row)</text>
+<polyline points="628,90 783,90" fill="none" stroke="#000" stroke-width="1.2"/>
+<text x="665.1" y="109.8" font-family="Liberation Sans, Arial" font-size="12.0">same samples,</text>
+<text x="658.9" y="124.2" font-family="Liberation Sans, Arial" font-size="12.0">different features;</text>
+<text x="651.1" y="138.6" font-family="Liberation Sans, Arial" font-size="12.0">Allreduce every step</text>
+<rect x="618" y="170" width="175" height="110" rx="8" ry="8" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+<text x="660.8" y="191.1" font-family="Liberation Sans, Arial" font-size="14.5" font-weight="bold">Sample team</text>
+<text x="670.5" y="211.2" font-family="Liberation Sans, Arial" font-size="12.0">(grid column)</text>
+<polyline points="628,220 783,220" fill="none" stroke="#000" stroke-width="1.2"/>
+<text x="665.8" y="239.8" font-family="Liberation Sans, Arial" font-size="12.0">same features,</text>
+<text x="658.2" y="254.2" font-family="Liberation Sans, Arial" font-size="12.0">different samples;</text>
+<text x="647.4" y="268.6" font-family="Liberation Sans, Arial" font-size="12.0">average every τ steps</text>
+<polyline points="160,333 200,333" fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="208.0" y="337.2" font-family="Liberation Sans, Arial" font-size="12.0">feature team, inside one machine</text>
+<polyline points="411.4921875,333 451.4921875,333" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ah)"/>
+<text x="459.5" y="337.2" font-family="Liberation Sans, Arial" font-size="12.0">sample team, across machines</text>
+</svg>
